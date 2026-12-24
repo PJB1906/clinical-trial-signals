@@ -1,4 +1,4 @@
-"""Save trials to PostgreSQL without creating duplicates."""
+"""Save trials and press releases to PostgreSQL without creating duplicates."""
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -22,10 +22,14 @@ def create_tables() -> None:
 
 
 def next_start_date(source: str, today: date) -> date:
-    """Where this run should start: just before the last run that succeeded."""
+    """Where this run should start: just before the newest data a successful run has read.
+
+    Not the day of that run. The API can be days behind, and the days it had not published yet
+    would be skipped.
+    """
     with connect() as conn:
         row = conn.execute(
-            "SELECT max(started_at)::date FROM runs WHERE source = %s AND status = 'success'",
+            "SELECT max(data_date) FROM runs WHERE source = %s AND status = 'success'",
             (source,),
         ).fetchone()
     if row[0] is None:
@@ -33,21 +37,23 @@ def next_start_date(source: str, today: date) -> date:
     return row[0] - timedelta(days=config.OVERLAP_DAYS)
 
 
-def start_run(source: str, since: date) -> int:
+def start_run(source: str, since: date | None) -> int:
     with connect() as conn:
         return conn.execute(
             "INSERT INTO runs (source, since) VALUES (%s, %s) RETURNING id", (source, since)
         ).fetchone()[0]
 
 
-def finish_run(run_id: int, counts: dict, error: str | None = None) -> None:
+def finish_run(
+    run_id: int, counts: dict, data_date: date | None = None, error: str | None = None
+) -> None:
     with connect() as conn:
         conn.execute(
-            """UPDATE runs SET finished_at = now(), status = %s, error = %s, new_count = %s,
-                   changed_count = %s, unchanged_count = %s, skipped_count = %s
+            """UPDATE runs SET finished_at = now(), status = %s, error = %s, data_date = %s,
+                   new_count = %s, changed_count = %s, unchanged_count = %s, skipped_count = %s
                WHERE id = %s""",
-            ("failed" if error else "success", error, counts["new"], counts["changed"],
-             counts["unchanged"], counts["skipped"], run_id),
+            ("failed" if error else "success", error, data_date, counts["new"],
+             counts["changed"], counts["unchanged"], counts["skipped"], run_id),
         )
 
 
@@ -94,3 +100,22 @@ def _save_one(conn: psycopg.Connection, trial: dict, run_id: int) -> str:
         row,
     )
     return "new" if saved[0] else "changed"
+
+
+def stored_urls(company: str) -> set[str]:
+    """The releases we already have, so that none of them is downloaded again."""
+    with connect() as conn:
+        rows = conn.execute("SELECT url FROM press_releases WHERE company = %s", (company,))
+        return {url for (url,) in rows}
+
+
+def save_release(release: dict, run_id: int) -> int:
+    """Save one release and return how many rows were added: 1, or 0 if it was already there."""
+    with connect() as conn:
+        # Two runs at the same time can both see a release as new. The second one then does nothing.
+        return conn.execute(
+            """INSERT INTO press_releases (url, company, title, published, body, run_id)
+               VALUES (%(url)s, %(company)s, %(title)s, %(published)s, %(body)s, %(run_id)s)
+               ON CONFLICT (url) DO NOTHING""",
+            {**release, "run_id": run_id},
+        ).rowcount

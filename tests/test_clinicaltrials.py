@@ -43,6 +43,16 @@ def test_request_asks_for_changes_since_the_date(monkeypatch):
     assert seen["pageToken"] == "abc"
 
 
+def test_data_date_is_the_day_the_api_was_refreshed(monkeypatch):
+    # The API's real reply on 24 December 2026: its data was two days old.
+    class Reply:
+        def raise_for_status(self): pass
+        def json(self): return {"apiVersion": "2.0.5", "dataTimestamp": "2026-12-22T10:00:05"}
+
+    monkeypatch.setattr(requests, "get", lambda url, timeout: Reply())
+    assert clinicaltrials.fetch_data_date() == date(2026, 12, 22)
+
+
 def test_only_temporary_errors_are_retried():
     class State:
         def __init__(self, error): self.error = error

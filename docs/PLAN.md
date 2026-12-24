@@ -1,17 +1,17 @@
 # Plan
 
-## Step 1: Collect and schedule (code written, live run still to do)
+## Step 1: Collect and schedule (done)
 
 Daily Prefect job that collects company-sponsored trials from the ClinicalTrials.gov API into
 PostgreSQL, with retries, a failure alert, no duplicates and a history of every version.
 
 Done when:
-- [ ] A real run finishes and `trials` has rows.
-- [ ] A second run straight after reports 0 new trials.
-- [ ] The owner can explain `worth_retrying`, `ON CONFLICT` and why a failed run does not move
+- [x] A real run finishes and `trials` has rows. (24 Dec 2026 UTC: 1,051 trials.)
+- [x] A second run straight after reports 0 new trials. (0 new, 242 unchanged.)
+- [x] The owner can explain `worth_retrying`, `ON CONFLICT` and why a failed run does not move
       the start date.
 
-## Step 2: Web scraping
+## Step 2: Web scraping (done)
 
 Collect press releases from 2 or 3 company news pages with BeautifulSoup, as a second source in
 the same daily job.
@@ -22,8 +22,9 @@ the same daily job.
 - Store title, company, date, URL and text. The URL is the unique key.
 
 Done when:
-- [ ] Two sites are collected in the scheduled job, and a second run adds no duplicates.
-- [ ] A saved HTML page is used as a test, and a layout change gives a clear error, not empty data.
+- [x] Two sites are collected in the scheduled job, and a second run adds no duplicates.
+      (24 Dec 2026 UTC: 24 releases, then 0 new.)
+- [x] A saved HTML page is used as a test, and a layout change gives a clear error, not empty data.
 
 ## Step 3: RAG with pgvector
 

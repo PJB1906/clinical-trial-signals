@@ -1,7 +1,7 @@
 """Read trials from the ClinicalTrials.gov API (version 2)."""
 import hashlib
 import json
-from datetime import date
+from datetime import date, datetime
 
 import requests
 
@@ -28,6 +28,13 @@ def fetch_page(since: date, page_token: str | None = None) -> dict:
     response = requests.get(config.CTGOV_URL, params=params, timeout=30)
     response.raise_for_status()  # turns a 4xx or 5xx reply into an error
     return response.json()
+
+
+def fetch_data_date() -> date:
+    """The day the API last refreshed its data. It can be days behind today."""
+    response = requests.get(config.CTGOV_VERSION_URL, timeout=30)
+    response.raise_for_status()
+    return datetime.fromisoformat(response.json()["dataTimestamp"]).date()
 
 
 def parse_study(study: dict) -> dict | None:

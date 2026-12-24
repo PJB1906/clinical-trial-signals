@@ -11,11 +11,18 @@ os.environ["DATABASE_URL"] = os.getenv(
 
 from signals import store  # noqa: E402
 
+FIXTURES = Path(__file__).parent / "fixtures"
+
 
 @pytest.fixture
 def studies():
-    path = Path(__file__).parent / "fixtures" / "page.json"
-    return json.loads(path.read_text(encoding="utf-8"))["studies"]
+    return json.loads((FIXTURES / "page.json").read_text(encoding="utf-8"))["studies"]
+
+
+@pytest.fixture
+def saved_page():
+    """A company's page with its real structure and made-up text."""
+    return lambda name: (FIXTURES / name).read_bytes()
 
 
 @pytest.fixture
@@ -23,5 +30,6 @@ def db():
     store.create_tables()
     with store.connect() as conn:
         assert conn.info.dbname.endswith("_test"), "refusing to empty a real database"
-        conn.execute("TRUNCATE trials, trial_versions, runs RESTART IDENTITY CASCADE")
+        tables = "trials, trial_versions, press_releases, runs"
+        conn.execute(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
     return store
