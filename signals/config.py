@@ -20,3 +20,8 @@ MAX_PAGES = int(os.getenv("MAX_PAGES", "100"))  # stops a bug from looping forev
 FIRST_RUN_DAYS = int(os.getenv("FIRST_RUN_DAYS", "7"))
 # Each run looks back a little further than the last one, so late updates are not missed.
 OVERLAP_DAYS = int(os.getenv("OVERLAP_DAYS", "2"))
+
+# Press releases. The wait can be made longer but never shorter than we promise in docs/SOURCES.md.
+SCRAPE_WAIT = max(2.0, float(os.getenv("SCRAPE_WAIT", "2")))
+# An honest name for the scraper. Add a contact if site owners should be able to reach you.
+USER_AGENT = os.getenv("SCRAPER_USER_AGENT") or "press-release-collector/1.0"

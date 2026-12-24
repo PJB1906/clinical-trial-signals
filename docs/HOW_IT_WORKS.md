@@ -37,3 +37,43 @@ The API reports its refresh time at `/api/v2/version`. Each run stores that date
 - The filter only collects interventional trials with an industry sponsor. That is a choice made in
   `signals/config.py`.
 - Trials removed from ClinicalTrials.gov are not removed here.
+
+## Step 2: Collecting press releases
+
+The daily job now has a second kind of source: the news pages of Orion Pharma and BioArctic.
+[SOURCES.md](SOURCES.md) says why these two, and which sites are skipped.
+
+1. **Read the site's rules.** Every run starts with `robots.txt`, the file where a site says which
+   pages programs may open. If our pages are closed, we stop.
+2. **Read the news page.** It lists the newest releases. We take the address and date of each one.
+3. **Skip what we already have.** Only addresses that are not in the database are opened, one by
+   one, at least 2 seconds apart.
+4. **Find the title and the text.** BeautifulSoup turns the page into a tree. CSS selectors such as
+   `.__bodytext` say which part of the tree we want. They are listed for each site in `SITES`, in
+   `signals/press_releases.py`.
+5. **Clean the text.** BioArctic puts invisible hyphens inside words. You cannot see them, but a
+   search for "presented" would find nothing. They are removed.
+6. **Save.** The web address is the primary key, so a release cannot be stored twice. Each release
+   is saved as soon as it is read, so a failure later in the run does not lose it.
+
+### When a website changes its design
+
+This is how scrapers usually break. The dangerous case is not an error but silence: the program
+finds nothing, saves nothing and looks fine. So these cases stop the run for that site with a clear
+message: no releases on the news page, a date in a new format, or a release without a title or text.
+The message is stored in `runs.error` and sent as an alert.
+
+The tests use saved pages. They have the real structure of each site but made-up text, because the
+real text belongs to the companies. One test renames a part of the page and checks for the error.
+
+### One source fails, the others continue
+
+`collect_all` runs the sources one after the other. If one fails, the others still run. At the end
+the job is marked as failed if any source failed, because that is what sends the alert.
+
+### Limits
+
+- Only the first page of each list is read: 18 releases for Orion and 6 for BioArctic. If the job is
+  off for a few weeks, some can be missed. The log then warns that every release on the page is new.
+- A release is read once. If the company edits it later, we do not notice.
+- Pages that are built by JavaScript in the browser cannot be read this way.

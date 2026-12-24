@@ -47,3 +47,13 @@ def test_the_next_run_starts_from_the_data_date_not_the_run_date(db):
     run = db.start_run("test", TODAY)
     db.finish_run(run, NOTHING, data_date=date(2026, 12, 10))
     assert db.next_start_date("test", TODAY) == date(2026, 12, 8)
+
+
+def test_a_release_is_stored_once(db):
+    run = db.start_run("news", None)
+    release = {"url": "https://example.com/a", "company": "Example Pharma", "title": "A title",
+               "published": TODAY, "body": "Some text"}
+    assert db.save_release(release, run) == 1
+    assert db.save_release(release, run) == 0
+    assert db.stored_urls("Example Pharma") == {"https://example.com/a"}
+    assert db.stored_urls("Another company") == set()

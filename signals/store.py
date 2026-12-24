@@ -1,4 +1,4 @@
-"""Save trials to PostgreSQL without creating duplicates."""
+"""Save trials and press releases to PostgreSQL without creating duplicates."""
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -37,7 +37,7 @@ def next_start_date(source: str, today: date) -> date:
     return row[0] - timedelta(days=config.OVERLAP_DAYS)
 
 
-def start_run(source: str, since: date) -> int:
+def start_run(source: str, since: date | None) -> int:
     with connect() as conn:
         return conn.execute(
             "INSERT INTO runs (source, since) VALUES (%s, %s) RETURNING id", (source, since)
@@ -100,3 +100,22 @@ def _save_one(conn: psycopg.Connection, trial: dict, run_id: int) -> str:
         row,
     )
     return "new" if saved[0] else "changed"
+
+
+def stored_urls(company: str) -> set[str]:
+    """The releases we already have, so that none of them is downloaded again."""
+    with connect() as conn:
+        rows = conn.execute("SELECT url FROM press_releases WHERE company = %s", (company,))
+        return {url for (url,) in rows}
+
+
+def save_release(release: dict, run_id: int) -> int:
+    """Save one release and return how many rows were added: 1, or 0 if it was already there."""
+    with connect() as conn:
+        # Two runs at the same time can both see a release as new. The second one then does nothing.
+        return conn.execute(
+            """INSERT INTO press_releases (url, company, title, published, body, run_id)
+               VALUES (%(url)s, %(company)s, %(title)s, %(published)s, %(body)s, %(run_id)s)
+               ON CONFLICT (url) DO NOTHING""",
+            {**release, "run_id": run_id},
+        ).rowcount

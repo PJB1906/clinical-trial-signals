@@ -1,15 +1,15 @@
 # Clinical Trial Signal Tracker
 
 Collects new and updated company-sponsored trials from
-[ClinicalTrials.gov](https://clinicaltrials.gov/data-api/api) every day and stores them in
-PostgreSQL with a full history. Web scraping, question answering (RAG) and scoring are planned:
-see [the plan](docs/PLAN.md).
+[ClinicalTrials.gov](https://clinicaltrials.gov/data-api/api) and press releases from company news
+pages every day, and stores them in PostgreSQL. Trials keep their full history. Question answering
+(RAG) and scoring are planned: see [the plan](docs/PLAN.md).
 
-**Status:** step 1 of 6.
+**Status:** steps 1 and 2 of 6 are done.
 
 | Part | Tool |
 |---|---|
-| Collection | Python, requests |
+| Collection | Python, requests, BeautifulSoup |
 | Schedule, retries, alerts | Prefect |
 | Storage and history | PostgreSQL |
 
@@ -43,3 +43,4 @@ python -m pytest -q
 ```
 
 [How it works](docs/HOW_IT_WORKS.md) explains each part in plain English.
+[Sources](docs/SOURCES.md) lists what each website allows, and which sites are skipped.
