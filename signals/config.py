@@ -1,0 +1,21 @@
+"""Settings, read from environment variables (or a local .env file)."""
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://signals:signals@localhost:5432/signals")
+ALERT_WEBHOOK_URL = os.getenv("ALERT_WEBHOOK_URL", "")
+
+CTGOV_URL = os.getenv("CTGOV_URL", "https://clinicaltrials.gov/api/v2/studies")
+# Company-sponsored trials of a treatment: the kind of organisation that buys trial software.
+CTGOV_FILTER = os.getenv(
+    "CTGOV_FILTER", "AREA[LeadSponsorClass]INDUSTRY AND AREA[StudyType]INTERVENTIONAL"
+)
+PAGE_SIZE = int(os.getenv("PAGE_SIZE", "100"))
+MAX_PAGES = int(os.getenv("MAX_PAGES", "100"))  # stops a bug from looping forever
+
+FIRST_RUN_DAYS = int(os.getenv("FIRST_RUN_DAYS", "7"))
+# Each run looks back a little further than the last one, so late updates are not missed.
+OVERLAP_DAYS = int(os.getenv("OVERLAP_DAYS", "2"))

@@ -1,0 +1,96 @@
+"""Save trials to PostgreSQL without creating duplicates."""
+from datetime import date, timedelta
+from pathlib import Path
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from signals import config
+
+SQL_FOLDER = Path(__file__).parent.parent / "sql"
+
+
+def connect() -> psycopg.Connection:
+    return psycopg.connect(config.DATABASE_URL)
+
+
+def create_tables() -> None:
+    """Run every file in sql/ in order. Each one is safe to run again."""
+    with connect() as conn:
+        for file in sorted(SQL_FOLDER.glob("*.sql")):
+            conn.execute(file.read_text(encoding="utf-8"))
+
+
+def next_start_date(source: str, today: date) -> date:
+    """Where this run should start: just before the last run that succeeded."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT max(started_at)::date FROM runs WHERE source = %s AND status = 'success'",
+            (source,),
+        ).fetchone()
+    if row[0] is None:
+        return today - timedelta(days=config.FIRST_RUN_DAYS)
+    return row[0] - timedelta(days=config.OVERLAP_DAYS)
+
+
+def start_run(source: str, since: date) -> int:
+    with connect() as conn:
+        return conn.execute(
+            "INSERT INTO runs (source, since) VALUES (%s, %s) RETURNING id", (source, since)
+        ).fetchone()[0]
+
+
+def finish_run(run_id: int, counts: dict, error: str | None = None) -> None:
+    with connect() as conn:
+        conn.execute(
+            """UPDATE runs SET finished_at = now(), status = %s, error = %s, new_count = %s,
+                   changed_count = %s, unchanged_count = %s, skipped_count = %s
+               WHERE id = %s""",
+            ("failed" if error else "success", error, counts["new"], counts["changed"],
+             counts["unchanged"], counts["skipped"], run_id),
+        )
+
+
+def save_trials(trials: list[dict], run_id: int) -> dict:
+    """Insert new trials, update changed ones and leave the rest alone.
+
+    The whole page is one transaction: either all of it is saved or none of it is.
+    """
+    counts = {"new": 0, "changed": 0, "unchanged": 0}
+    with connect() as conn:
+        for trial in trials:
+            result = _save_one(conn, trial, run_id)
+            counts[result] += 1
+    return counts
+
+
+def _save_one(conn: psycopg.Connection, trial: dict, run_id: int) -> str:
+    row = {**trial, "raw": Jsonb(trial["raw"]), "run_id": run_id}
+    # ON CONFLICT means "this trial is already stored". It is then updated only if its
+    # fingerprint is different. xmax = 0 is how PostgreSQL shows the row was just inserted.
+    saved = conn.execute(
+        """INSERT INTO trials (nct_id, title, sponsor, sponsor_class, status, phases, conditions,
+                               summary, first_posted, last_updated, content_hash)
+           VALUES (%(nct_id)s, %(title)s, %(sponsor)s, %(sponsor_class)s, %(status)s, %(phases)s,
+                   %(conditions)s, %(summary)s, %(first_posted)s, %(last_updated)s,
+                   %(content_hash)s)
+           ON CONFLICT (nct_id) DO UPDATE SET
+               title = EXCLUDED.title, sponsor = EXCLUDED.sponsor,
+               sponsor_class = EXCLUDED.sponsor_class, status = EXCLUDED.status,
+               phases = EXCLUDED.phases, conditions = EXCLUDED.conditions,
+               summary = EXCLUDED.summary, first_posted = EXCLUDED.first_posted,
+               last_updated = EXCLUDED.last_updated, content_hash = EXCLUDED.content_hash,
+               changed_at = now()
+           WHERE trials.content_hash <> EXCLUDED.content_hash
+           RETURNING (xmax = 0)""",
+        row,
+    ).fetchone()
+    if saved is None:
+        return "unchanged"
+    conn.execute(
+        """INSERT INTO trial_versions (nct_id, content_hash, raw, run_id)
+           VALUES (%(nct_id)s, %(content_hash)s, %(raw)s, %(run_id)s)
+           ON CONFLICT DO NOTHING""",
+        row,
+    )
+    return "new" if saved[0] else "changed"

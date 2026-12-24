@@ -1,0 +1,12 @@
+# PostgreSQL with pgvector, for running the project on your own laptop.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: signals
+      POSTGRES_PASSWORD: signals
+      POSTGRES_DB: signals
+    ports: ["5432:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+volumes:
+  data:

@@ -1,0 +1,14 @@
+{
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "permissions": { "deny": ["Read(./.env)"] },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/start.sh", "timeout": 300 }
+        ]
+      }
+    ]
+  }
+}

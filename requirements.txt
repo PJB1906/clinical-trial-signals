@@ -1,0 +1,5 @@
+prefect>=3.9,<4
+psycopg[binary]>=3.3,<4
+python-dotenv>=1.0
+requests>=2.32
+pytest>=8.3

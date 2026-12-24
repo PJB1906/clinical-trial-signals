@@ -1,0 +1,29 @@
+{
+  "studies": [
+    {
+      "protocolSection": {
+        "identificationModule": {"nctId": "NCT00000001", "briefTitle": "Made-up study of drug A in asthma"},
+        "statusModule": {
+          "overallStatus": "RECRUITING",
+          "studyFirstPostDateStruct": {"date": "2026-12-01", "type": "ACTUAL"},
+          "lastUpdatePostDateStruct": {"date": "2026-12-20", "type": "ACTUAL"}
+        },
+        "sponsorCollaboratorsModule": {"leadSponsor": {"name": "Example Pharma", "class": "INDUSTRY"}},
+        "descriptionModule": {"briefSummary": "An invented record used only for tests."},
+        "conditionsModule": {"conditions": ["Asthma"]},
+        "designModule": {"phases": ["PHASE3"]}
+      }
+    },
+    {
+      "protocolSection": {
+        "identificationModule": {"nctId": "NCT00000002", "briefTitle": "Made-up device study"},
+        "statusModule": {
+          "overallStatus": "NOT_YET_RECRUITING",
+          "lastUpdatePostDateStruct": {"date": "2026-12-21"}
+        },
+        "sponsorCollaboratorsModule": {"leadSponsor": {"name": "Example Devices", "class": "INDUSTRY"}}
+      }
+    },
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000003"}}}
+  ]
+}

@@ -1,0 +1,43 @@
+import copy
+from datetime import date
+
+from signals import clinicaltrials
+
+TODAY = date(2026, 12, 25)
+NOTHING = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
+
+
+def parse(studies):
+    return [trial for trial in map(clinicaltrials.parse_study, studies) if trial]
+
+
+def test_running_twice_creates_no_duplicates(db, studies):
+    run = db.start_run("test", TODAY)
+    assert db.save_trials(parse(studies), run) == {"new": 2, "changed": 0, "unchanged": 0}
+    assert db.save_trials(parse(studies), run) == {"new": 0, "changed": 0, "unchanged": 2}
+    with db.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM trials").fetchone()[0] == 2
+
+
+def test_a_change_updates_the_trial_and_keeps_the_old_version(db, studies):
+    run = db.start_run("test", TODAY)
+    db.save_trials(parse(studies), run)
+    changed = copy.deepcopy(studies)
+    changed[0]["protocolSection"]["statusModule"]["overallStatus"] = "COMPLETED"
+    assert db.save_trials(parse(changed), run)["changed"] == 1
+    with db.connect() as conn:
+        status = conn.execute("SELECT status FROM trials WHERE nct_id = 'NCT00000001'").fetchone()[0]
+        versions = conn.execute(
+            "SELECT count(*) FROM trial_versions WHERE nct_id = 'NCT00000001'"
+        ).fetchone()[0]
+    assert (status, versions) == ("COMPLETED", 2)
+
+
+def test_first_run_looks_back_a_week(db):
+    assert db.next_start_date("test", TODAY) == date(2026, 12, 18)
+
+
+def test_a_failed_run_does_not_move_the_start_date(db):
+    run = db.start_run("test", TODAY)
+    db.finish_run(run, NOTHING, error="API was down")
+    assert db.next_start_date("test", TODAY) == date(2026, 12, 18)

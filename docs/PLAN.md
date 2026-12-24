@@ -1,0 +1,57 @@
+# Plan
+
+## Step 1: Collect and schedule (code written, live run still to do)
+
+Daily Prefect job that collects company-sponsored trials from the ClinicalTrials.gov API into
+PostgreSQL, with retries, a failure alert, no duplicates and a history of every version.
+
+Done when:
+- [ ] A real run finishes and `trials` has rows.
+- [ ] A second run straight after reports 0 new trials.
+- [ ] The owner can explain `worth_retrying`, `ON CONFLICT` and why a failed run does not move
+      the start date.
+
+## Step 2: Web scraping
+
+Collect press releases from 2 or 3 company news pages with BeautifulSoup, as a second source in
+the same daily job.
+
+- First check each site's terms and `robots.txt`, and write down what was found. Skip any site that
+  does not allow it. Never scrape LinkedIn or G2.
+- Identify the scraper in the User-Agent and wait at least 2 seconds between requests.
+- Store title, company, date, URL and text. The URL is the unique key.
+
+Done when:
+- [ ] Two sites are collected in the scheduled job, and a second run adds no duplicates.
+- [ ] A saved HTML page is used as a test, and a layout change gives a clear error, not empty data.
+
+## Step 3: RAG with pgvector
+
+Answer questions such as "Which companies started Phase 3 asthma trials this month?" from the
+stored data only.
+
+- Split text into chunks, create embeddings through OpenRouter and store them in pgvector.
+- Dates, phases and sponsors are filters, so use SQL for them and vector search for meaning.
+- Every answer lists the trial numbers or URLs it used, and says so when the data has no answer.
+- Model names come from settings.
+
+Done when:
+- [ ] 15 written questions with known answers are checked, and the score is in the README.
+- [ ] A question the data cannot answer gets "not found" and not a guess.
+
+## Step 4: LLM scoring with evaluation
+
+Label each signal by type, urgency (1 to 5) and relevance, as JSON checked against a schema.
+Not every model supports structured output, so always validate the reply.
+
+Done when:
+- [ ] The owner has labelled 50 signals by hand, before seeing the model's labels.
+- [ ] Accuracy against those labels is reported per class for at least two prompts or models.
+
+## Step 5: Send to a CRM
+
+Push the top signals to a free HubSpot test account, without creating duplicate records.
+
+## Step 6: Run without a laptop
+
+Move the database to a hosted PostgreSQL and run the job daily from a scheduler in the cloud.
