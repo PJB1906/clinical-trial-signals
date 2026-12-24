@@ -19,7 +19,8 @@ def filters(**values):
 @pytest.fixture
 def data(db, studies):
     """Trial 1: asthma, Phase 3, started. Trial 2: a device, planned. And one press release."""
-    run = db.start_run("test", date(2026, 12, 25))
+    run = db.start_run(clinicaltrials.SOURCE, date(2026, 12, 1))
+    db.finish_run(run, {"new": 2, "changed": 0, "unchanged": 0, "skipped": 0})
     db.save_trials([clinicaltrials.parse_study(study) for study in studies[:2]], run)
     db.save_release({"url": NEWS, "company": "Example Pharma AB", "title": "News",
                      "published": date(2026, 12, 8), "body": "Text"}, run)
@@ -77,6 +78,14 @@ def test_a_planned_start_is_not_a_start(data):
     assert found(date_type="planned_start", **winter) == ["NCT00000002"]
 
 
+def test_an_old_trial_without_a_date_type_has_started(data, db):
+    with db.connect() as conn:
+        conn.execute("UPDATE trials SET start_date = '2013-09-01', start_date_type = NULL"
+                     " WHERE nct_id = 'NCT00000002'")
+    assert found(date_type="started", date_to="2020-01-01") == ["NCT00000002"]
+    assert found(date_type="planned_start", date_to="2020-01-01") == []
+
+
 def test_trials_are_searched_by_topic_and_releases_by_the_whole_question(data):
     assert found(topic="asthma") == ["NCT00000001", "NCT00000002"]
     assert found(topic="a device") == ["NCT00000002", "NCT00000001"]
@@ -102,12 +111,15 @@ def test_the_latest_news_is_sorted_by_date(data, db):
     assert found(**news) == ["newest", "start", "asthma"]
 
 
-def test_the_notes_say_when_not_everything_was_read(data, monkeypatch):
-    note = lambda **values: search.find("A question", filters(**values))[1]
-    assert note() == ["all 2 trials that fit the filters"]
+def test_the_notes_say_which_part_of_the_data_was_read(data, monkeypatch):
+    notes = lambda **values: search.find("A question", filters(**values))[1]
+    coverage = "The data has only trials that were updated since 2026-12-01."
+    assert notes() == ["All 2 trials that fit the filters were read.", coverage]
     monkeypatch.setattr(search, "MAX_TRIALS", 1)
-    assert note() == ["only the newest 1 of 2 trials that fit the filters"]
-    assert note(topic="asthma") == ["the 1 trials closest to the question, out of 2"]
+    assert notes()[0] == "Only the newest 1 of 2 trials that fit the filters were read."
+    assert notes(topic="asthma")[0] == "The 1 trials closest to the question were read, out of 2."
+    assert notes(trials=False, press_releases=True) == [
+        "All 2 parts of press releases that fit the filters were read."]
 
 
 def test_a_value_from_the_model_can_never_become_sql(data, db):

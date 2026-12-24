@@ -5,7 +5,7 @@ from typing import Literal
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
-from signals import config, openrouter, store
+from signals import clinicaltrials, config, openrouter, store
 
 CHUNK_SIZE = 1200  # characters. Most trials fit in one chunk, and a chunk has one or two topics.
 # How much the model gets to read. In a test with 20 diseases, the first 50 trials contained 98% of
@@ -73,8 +73,9 @@ class Filters(BaseModel):
 
 
 # The start date of a trial can be real or only planned, and a question means one of the two.
+# A few old trials have a start date without a type. They started long ago.
 DATES = {
-    "started": "start_date_type = 'ACTUAL' AND start_date",
+    "started": "start_date_type IS DISTINCT FROM 'ESTIMATED' AND start_date",
     "planned_start": "start_date_type = 'ESTIMATED' AND start_date",
     "first_posted": "first_posted",
     "last_updated": "last_updated",
@@ -109,7 +110,7 @@ def release_conditions(filters: Filters) -> str:
 
 
 def find(question: str, filters: Filters) -> tuple[list[dict], list[str]]:
-    """The records that fit best, and notes that say how much of the data they are."""
+    """The records that fit best, and notes that say which part of the data they are."""
     values = {
         **filters.model_dump(),
         "company_patterns": [f"%{name}%" for name in filters.companies],
@@ -128,6 +129,8 @@ def find(question: str, filters: Filters) -> tuple[list[dict], list[str]]:
             found = conn.execute(trial_query(filters), values).fetchall()
             records += found[:MAX_TRIALS]
             notes.append(note("trials", len(found), MAX_TRIALS, by_date=not filters.topic))
+            first_day = store.first_day(clinicaltrials.SOURCE)
+            notes.append(f"The data has only trials that were updated since {first_day}.")
         if filters.press_releases:
             found = conn.execute(release_query(filters), values).fetchall()
             records += found[:MAX_RELEASE_PARTS]
@@ -139,10 +142,10 @@ def find(question: str, filters: Filters) -> tuple[list[dict], list[str]]:
 def note(kind: str, total: int, limit: int, by_date: bool) -> str:
     """How much of the data was read. The model and the reader get the same sentence."""
     if total <= limit:
-        return f"all {total} {kind} that fit the filters"
+        return f"All {total} {kind} that fit the filters were read."
     if by_date:
-        return f"only the newest {limit} of {total} {kind} that fit the filters"
-    return f"the {limit} {kind} closest to the question, out of {total}"
+        return f"Only the newest {limit} of {total} {kind} that fit the filters were read."
+    return f"The {limit} {kind} closest to the question were read, out of {total}."
 
 
 def trial_query(filters: Filters) -> str:

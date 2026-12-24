@@ -42,7 +42,7 @@ def ask(system: str, user: str, shape: type[BaseModel]) -> BaseModel:
     schema = {"name": shape.__name__, "strict": True, "schema": shape.model_json_schema()}
     reply = post("chat/completions", {
         "model": config.CHAT_MODEL,
-        "max_tokens": 8000,
+        "max_tokens": 4000,  # the longest answers in the tests had about 1,400
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "response_format": {"type": "json_schema", "json_schema": schema},
     })

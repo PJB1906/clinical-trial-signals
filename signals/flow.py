@@ -15,7 +15,7 @@ from prefect.schedules import Cron
 
 from signals import clinicaltrials, config, openrouter, press_releases, search, store
 
-SOURCE = "clinicaltrials.gov"
+SOURCE = clinicaltrials.SOURCE
 INDEX = "search index"
 TEXTS_PER_REQUEST = 50
 

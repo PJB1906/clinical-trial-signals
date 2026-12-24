@@ -36,6 +36,12 @@ def test_an_answer_lists_the_records_it_used(data, model):
         "https://clinicaltrials.gov/study/NCT00000001"]
 
 
+def test_a_trial_named_in_the_answer_is_always_a_source(data, model):
+    model(filters(), reply([1], "NCT00000001 is recruiting and NCT00000002 is not."))
+    result = ask.answer("Which trials are recruiting?", TODAY)
+    assert {source["nct_id"] for source in result.sources} == {"NCT00000001", "NCT00000002"}
+
+
 def test_no_matching_record_means_not_found_without_asking_again(data, model):
     sent = model(filters(phases=["PHASE4"]))
     assert ask.answer("Which trials are in Phase 4?", TODAY).text == ask.NOT_FOUND
@@ -57,7 +63,8 @@ def test_the_model_is_told_how_much_it_sees(data, model, monkeypatch):
     monkeypatch.setattr(search, "MAX_TRIALS", 1)
     sent = model(filters(), reply([1], "2 trials"))
     ask.answer("How many trials are there?", TODAY)
-    assert "You see only the newest 1 of 2 trials that fit the filters." in sent[1]
+    assert "Only the newest 1 of 2 trials that fit the filters were read." in sent[1]
+    assert "only trials that were updated since 2026-12-01" in sent[1]
 
 
 def test_a_record_shows_whether_the_start_is_real(data, model):

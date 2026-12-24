@@ -17,7 +17,9 @@ CTGOV_FILTER = os.getenv(
 PAGE_SIZE = int(os.getenv("PAGE_SIZE", "100"))
 MAX_PAGES = int(os.getenv("MAX_PAGES", "100"))  # stops a bug from looping forever
 
-FIRST_RUN_DAYS = int(os.getenv("FIRST_RUN_DAYS", "7"))
+# A month, so that "Which trials started this month?" gets a complete answer: a trial that has
+# started was always updated after its start.
+FIRST_RUN_DAYS = int(os.getenv("FIRST_RUN_DAYS", "31"))
 # Each run looks back a little further than the last one, so late updates are not missed.
 OVERLAP_DAYS = int(os.getenv("OVERLAP_DAYS", "2"))
 

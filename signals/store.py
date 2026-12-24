@@ -37,6 +37,14 @@ def next_start_date(source: str, today: date) -> date:
     return row[0] - timedelta(days=config.OVERLAP_DAYS)
 
 
+def first_day(source: str) -> date | None:
+    """How far our data goes back. A trial that was not updated since then is missing."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT min(since) FROM runs WHERE source = %s AND status = 'success'", (source,)
+        ).fetchone()[0]
+
+
 def start_run(source: str, since: date | None) -> int:
     with connect() as conn:
         return conn.execute(

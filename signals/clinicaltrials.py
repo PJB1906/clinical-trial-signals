@@ -7,6 +7,8 @@ import requests
 
 from signals import config
 
+SOURCE = "clinicaltrials.gov"
+
 # Ask only for the fields we store. This keeps responses small.
 FIELDS = ",".join([
     "NCTId", "BriefTitle", "LeadSponsorName", "LeadSponsorClass", "OverallStatus", "Phase",
