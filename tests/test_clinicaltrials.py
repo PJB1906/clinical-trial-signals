@@ -13,6 +13,13 @@ def test_reads_the_fields_we_store(studies):
     assert trial["last_updated"] == date(2026, 12, 20)
 
 
+def test_a_real_start_and_a_planned_start_are_told_apart(studies):
+    started, planned = (clinicaltrials.parse_study(study) for study in studies[:2])
+    assert (started["start_date"], started["start_date_type"]) == (date(2026, 12, 3), "ACTUAL")
+    # The API gives only a month for many planned starts.
+    assert (planned["start_date"], planned["start_date_type"]) == (date(2027, 1, 1), "ESTIMATED")
+
+
 def test_missing_optional_fields_do_not_crash(studies):
     trial = clinicaltrials.parse_study(studies[1])
     assert trial["phases"] == [] and trial["summary"] is None and trial["first_posted"] is None

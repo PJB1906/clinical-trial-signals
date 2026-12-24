@@ -33,6 +33,13 @@ def test_a_change_updates_the_trial_and_keeps_the_old_version(db, studies):
     assert (status, versions) == ("COMPLETED", 2)
 
 
+def test_the_start_date_is_stored(db, studies):
+    db.save_trials(parse(studies), db.start_run("test", TODAY))
+    with db.connect() as conn:
+        rows = conn.execute("SELECT start_date, start_date_type FROM trials ORDER BY nct_id")
+        assert rows.fetchall() == [(date(2026, 12, 3), "ACTUAL"), (date(2027, 1, 1), "ESTIMATED")]
+
+
 def test_first_run_looks_back_a_week(db):
     assert db.next_start_date("test", TODAY) == date(2026, 12, 18)
 

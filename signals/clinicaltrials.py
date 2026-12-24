@@ -10,7 +10,8 @@ from signals import config
 # Ask only for the fields we store. This keeps responses small.
 FIELDS = ",".join([
     "NCTId", "BriefTitle", "LeadSponsorName", "LeadSponsorClass", "OverallStatus", "Phase",
-    "Condition", "BriefSummary", "StudyFirstPostDate", "LastUpdatePostDate",
+    "Condition", "BriefSummary", "StartDate", "StartDateType", "StudyFirstPostDate",
+    "LastUpdatePostDate",
 ])
 
 
@@ -57,6 +58,8 @@ def parse_study(study: dict) -> dict | None:
         "phases": protocol.get("designModule", {}).get("phases", []),
         "conditions": protocol.get("conditionsModule", {}).get("conditions", []),
         "summary": protocol.get("descriptionModule", {}).get("briefSummary"),
+        "start_date": to_date(status.get("startDateStruct", {}).get("date")),
+        "start_date_type": status.get("startDateStruct", {}).get("type"),
         "first_posted": to_date(status.get("studyFirstPostDateStruct", {}).get("date")),
         "last_updated": to_date(status.get("lastUpdatePostDateStruct", {}).get("date")),
         "content_hash": content_hash(study),

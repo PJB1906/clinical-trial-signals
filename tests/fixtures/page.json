@@ -5,6 +5,7 @@
         "identificationModule": {"nctId": "NCT00000001", "briefTitle": "Made-up study of drug A in asthma"},
         "statusModule": {
           "overallStatus": "RECRUITING",
+          "startDateStruct": {"date": "2026-12-03", "type": "ACTUAL"},
           "studyFirstPostDateStruct": {"date": "2026-12-01", "type": "ACTUAL"},
           "lastUpdatePostDateStruct": {"date": "2026-12-20", "type": "ACTUAL"}
         },
@@ -19,6 +20,7 @@
         "identificationModule": {"nctId": "NCT00000002", "briefTitle": "Made-up device study"},
         "statusModule": {
           "overallStatus": "NOT_YET_RECRUITING",
+          "startDateStruct": {"date": "2027-01", "type": "ESTIMATED"},
           "lastUpdatePostDateStruct": {"date": "2026-12-21"}
         },
         "sponsorCollaboratorsModule": {"leadSponsor": {"name": "Example Devices", "class": "INDUSTRY"}}
