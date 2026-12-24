@@ -1,6 +1,6 @@
 # Plan
 
-## Step 1: Collect and schedule (live runs done, owner's questions still open)
+## Step 1: Collect and schedule (done)
 
 Daily Prefect job that collects company-sponsored trials from the ClinicalTrials.gov API into
 PostgreSQL, with retries, a failure alert, no duplicates and a history of every version.
@@ -8,7 +8,7 @@ PostgreSQL, with retries, a failure alert, no duplicates and a history of every 
 Done when:
 - [x] A real run finishes and `trials` has rows. (24 Dec 2026 UTC: 1,051 trials.)
 - [x] A second run straight after reports 0 new trials. (0 new, 242 unchanged.)
-- [ ] The owner can explain `worth_retrying`, `ON CONFLICT` and why a failed run does not move
+- [x] The owner can explain `worth_retrying`, `ON CONFLICT` and why a failed run does not move
       the start date.
 
 ## Step 2: Web scraping
