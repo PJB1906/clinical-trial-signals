@@ -1,8 +1,40 @@
-from signals import search
+from datetime import date
+
+import pytest
+
+from signals import clinicaltrials, config, openrouter, search
+
+# Two made-up directions of meaning, so that the tests need no AI model.
+ASTHMA, DEVICE = [1.0, 0.0], [0.0, 1.0]
+NEWS = "https://example.com/a"
+
+
+def filters(**values):
+    empty = dict(trials=True, press_releases=False, topic=None, trial_numbers=[], companies=[],
+                 phases=[], statuses=[], date_type=None, date_from=None, date_to=None)
+    return search.Filters(**{**empty, **values})
+
+
+@pytest.fixture
+def data(db, studies):
+    """Trial 1: asthma, Phase 3, started. Trial 2: a device, planned. And one press release."""
+    run = db.start_run("test", date(2026, 12, 25))
+    db.save_trials([clinicaltrials.parse_study(study) for study in studies[:2]], run)
+    db.save_release({"url": NEWS, "company": "Example Pharma AB", "title": "News",
+                     "published": date(2026, 12, 8), "body": "Text"}, run)
+    model = config.EMBEDDING_MODEL
+    db.save_chunks("NCT00000001", [("asthma", ASTHMA)], model)
+    db.save_chunks("NCT00000002", [("device", DEVICE)], model)
+    db.save_chunks(NEWS, [("start", DEVICE), ("asthma", ASTHMA)], model)
+
+
+def found(**values):
+    records, _ = search.find(filters(**values))
+    return [record.get("nct_id") or record["text"] for record in records]
 
 
 def test_a_short_text_is_one_chunk_with_its_title():
-    assert search.split("Title", "One paragraph.\nAnother one.") == ["Title\nOne paragraph.\nAnother one."]
+    assert search.split("Title", "One paragraph.\nAnother.") == ["Title\nOne paragraph.\nAnother."]
 
 
 def test_a_long_text_is_cut_between_paragraphs_and_loses_nothing():
@@ -16,3 +48,50 @@ def test_a_long_text_is_cut_between_paragraphs_and_loses_nothing():
 
 def test_a_text_without_a_body_is_still_searchable():
     assert search.split("Only a title", "") == ["Only a title"]
+
+
+@pytest.mark.parametrize("values, right", [
+    (dict(phases=["PHASE3"]), ["NCT00000001"]),
+    (dict(companies=["example dev"]), ["NCT00000002"]),
+    (dict(statuses=["RECRUITING"]), ["NCT00000001"]),
+    (dict(trial_numbers=["NCT00000002"]), ["NCT00000002"]),
+    (dict(date_type="first_posted", date_from="2026-12-01", date_to="2026-12-31"), ["NCT00000001"]),
+    (dict(date_type="last_updated", date_from="2026-12-21"), ["NCT00000002"]),
+    (dict(phases=["PHASE3"], companies=["example dev"]), []),
+])
+def test_each_filter(data, values, right):
+    assert found(**values) == right
+
+
+def test_a_planned_start_is_not_a_start(data):
+    winter = dict(date_from="2026-12-01", date_to="2027-01-31")
+    assert found(date_type="started", **winter) == ["NCT00000001"]
+    assert found(date_type="planned_start", **winter) == ["NCT00000002"]
+
+
+def test_the_topic_puts_the_closest_first(data, monkeypatch):
+    monkeypatch.setattr(openrouter, "embed", lambda texts: [ASTHMA])
+    assert found(topic="asthma") == ["NCT00000001", "NCT00000002"]
+    assert found(topic="asthma", trials=False, press_releases=True) == ["asthma", "start"]
+    monkeypatch.setattr(openrouter, "embed", lambda texts: [DEVICE])
+    assert found(topic="device") == ["NCT00000002", "NCT00000001"]
+
+
+def test_press_releases_have_their_own_filters(data):
+    news = dict(trials=False, press_releases=True)
+    assert found(**news, companies=["Example Pharma"], date_from="2026-12-01") == ["start"]
+    assert found(**news, date_from="2026-12-09") == []
+
+
+def test_the_notes_say_when_not_everything_was_read(data, monkeypatch):
+    note = lambda **values: search.find(filters(**values))[1]
+    assert note() == ["all 2 trials that fit the filters"]
+    monkeypatch.setattr(search, "MAX_TRIALS", 1)
+    assert note() == ["only the newest 1 of 2 trials that fit the filters"]
+    monkeypatch.setattr(openrouter, "embed", lambda texts: [ASTHMA])
+    assert note(topic="asthma") == ["the 1 trials closest to the topic, out of 2"]
+
+
+def test_a_value_from_the_model_can_never_become_sql(data, db):
+    assert found(companies=["x'; DROP TABLE trials; --"]) == []
+    assert len(found()) == 2
