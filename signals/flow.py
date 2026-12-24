@@ -24,6 +24,11 @@ def worth_retrying(task, task_run, state) -> bool:
 
 
 @task(retries=3, retry_delay_seconds=[10, 30, 60], retry_condition_fn=worth_retrying)
+def fetch_data_date() -> date:
+    return clinicaltrials.fetch_data_date()
+
+
+@task(retries=3, retry_delay_seconds=[10, 30, 60], retry_condition_fn=worth_retrying)
 def fetch_page(since: date, page_token: str | None) -> dict:
     return clinicaltrials.fetch_page(since, page_token)
 
@@ -53,6 +58,10 @@ def collect_trials() -> dict:
 
     total = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
     try:
+        # Asked before the first page. If the API refreshes while we are collecting, the older
+        # date is the safe one: the next run reads the new data again.
+        data_date = fetch_data_date()
+        logger.info("The API last refreshed its data on %s", data_date)
         token = None
         for _ in range(config.MAX_PAGES):
             page = fetch_page(since, token)
@@ -67,7 +76,7 @@ def collect_trials() -> dict:
         # A failed run is recorded but not used as a starting point, so the next one covers it.
         store.finish_run(run_id, total, error=str(error)[:500])
         raise
-    store.finish_run(run_id, total)
+    store.finish_run(run_id, total, data_date=data_date)
     logger.info("Done: %s", total)
     return total
 

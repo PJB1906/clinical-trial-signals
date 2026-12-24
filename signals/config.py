@@ -9,6 +9,7 @@ DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://signals:signals@localhost
 ALERT_WEBHOOK_URL = os.getenv("ALERT_WEBHOOK_URL", "")
 
 CTGOV_URL = os.getenv("CTGOV_URL", "https://clinicaltrials.gov/api/v2/studies")
+CTGOV_VERSION_URL = os.getenv("CTGOV_VERSION_URL", "https://clinicaltrials.gov/api/v2/version")
 # Company-sponsored trials of a treatment: the kind of organisation that buys trial software.
 CTGOV_FILTER = os.getenv(
     "CTGOV_FILTER", "AREA[LeadSponsorClass]INDUSTRY AND AREA[StudyType]INTERVENTIONAL"

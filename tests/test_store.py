@@ -39,5 +39,11 @@ def test_first_run_looks_back_a_week(db):
 
 def test_a_failed_run_does_not_move_the_start_date(db):
     run = db.start_run("test", TODAY)
-    db.finish_run(run, NOTHING, error="API was down")
+    db.finish_run(run, NOTHING, data_date=TODAY, error="API was down")
     assert db.next_start_date("test", TODAY) == date(2026, 12, 18)
+
+
+def test_the_next_run_starts_from_the_data_date_not_the_run_date(db):
+    run = db.start_run("test", TODAY)
+    db.finish_run(run, NOTHING, data_date=date(2026, 12, 10))
+    assert db.next_start_date("test", TODAY) == date(2026, 12, 8)
