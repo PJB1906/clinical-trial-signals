@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from signals import ask, openrouter, search
-from tests.test_search import data, filters  # noqa: F401
+from tests.test_search import data, filters, meaning  # noqa: F401
 
 TODAY = date(2026, 12, 25)
 

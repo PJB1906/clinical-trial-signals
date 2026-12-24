@@ -11,7 +11,8 @@ NEWS = "https://example.com/a"
 
 def filters(**values):
     empty = dict(trials=True, press_releases=False, topic=None, trial_numbers=[], companies=[],
-                 phases=[], statuses=[], date_type=None, date_from=None, date_to=None)
+                 phases=[], statuses=[], date_type=None, news_from_period=False,
+                 latest_news=False, date_from=None, date_to=None)
     return search.Filters(**{**empty, **values})
 
 
@@ -28,8 +29,15 @@ def data(db, studies):
     db.save_chunks(NEWS, [("start", DEVICE), ("asthma", ASTHMA)], model)
 
 
-def found(**values):
-    records, _ = search.find(filters(**values))
+@pytest.fixture(autouse=True)
+def meaning(monkeypatch):
+    """A stand-in for the embedding model that knows only two subjects."""
+    monkeypatch.setattr(openrouter, "embed", lambda texts: [
+        ASTHMA if "asthma" in text else DEVICE for text in texts])
+
+
+def found(question="A question", **values):
+    records, _ = search.find(question, filters(**values))
     return [record.get("nct_id") or record["text"] for record in records]
 
 
@@ -69,27 +77,37 @@ def test_a_planned_start_is_not_a_start(data):
     assert found(date_type="planned_start", **winter) == ["NCT00000002"]
 
 
-def test_the_topic_puts_the_closest_first(data, monkeypatch):
-    monkeypatch.setattr(openrouter, "embed", lambda texts: [ASTHMA])
+def test_trials_are_searched_by_topic_and_releases_by_the_whole_question(data):
     assert found(topic="asthma") == ["NCT00000001", "NCT00000002"]
-    assert found(topic="asthma", trials=False, press_releases=True) == ["asthma", "start"]
-    monkeypatch.setattr(openrouter, "embed", lambda texts: [DEVICE])
-    assert found(topic="device") == ["NCT00000002", "NCT00000001"]
+    assert found(topic="a device") == ["NCT00000002", "NCT00000001"]
+    news = dict(trials=False, press_releases=True, topic="a device")
+    assert found("What about asthma?", **news) == ["asthma", "start"]
 
 
-def test_press_releases_have_their_own_filters(data):
-    news = dict(trials=False, press_releases=True)
-    assert found(**news, companies=["Example Pharma"], date_from="2026-12-01") == ["start"]
-    assert found(**news, date_from="2026-12-09") == []
+def test_a_period_filters_news_only_if_the_question_is_about_that_news(data):
+    news = dict(trials=False, press_releases=True, date_from="2026-07-01", date_to="2026-09-30")
+    # "What were the sales in the third quarter?" The report came out later.
+    assert len(found(**news, companies=["Example Pharma"])) == 2
+    # "What was announced in the third quarter?"
+    assert found(**news, news_from_period=True) == []
+    assert found(**news, companies=["Another"]) == []
+
+
+def test_the_latest_news_is_sorted_by_date(data, db):
+    run = db.start_run("test", None)
+    db.save_release({"url": "https://example.com/b", "company": "Example Pharma AB", "title": "New",
+                     "published": date(2026, 12, 20), "body": "Text"}, run)
+    db.save_chunks("https://example.com/b", [("newest", ASTHMA)], config.EMBEDDING_MODEL)
+    news = dict(trials=False, press_releases=True, latest_news=True)
+    assert found(**news) == ["newest", "start", "asthma"]
 
 
 def test_the_notes_say_when_not_everything_was_read(data, monkeypatch):
-    note = lambda **values: search.find(filters(**values))[1]
+    note = lambda **values: search.find("A question", filters(**values))[1]
     assert note() == ["all 2 trials that fit the filters"]
     monkeypatch.setattr(search, "MAX_TRIALS", 1)
     assert note() == ["only the newest 1 of 2 trials that fit the filters"]
-    monkeypatch.setattr(openrouter, "embed", lambda texts: [ASTHMA])
-    assert note(topic="asthma") == ["the 1 trials closest to the topic, out of 2"]
+    assert note(topic="asthma") == ["the 1 trials closest to the question, out of 2"]
 
 
 def test_a_value_from_the_model_can_never_become_sql(data, db):

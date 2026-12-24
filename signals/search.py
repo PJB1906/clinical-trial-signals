@@ -8,10 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from signals import config, openrouter, store
 
 CHUNK_SIZE = 1200  # characters. Most trials fit in one chunk, and a chunk has one or two topics.
-# How much the model gets to read. In a test with 20 diseases, the first 30 trials contained 89% of
-# the right ones and the first 50 contained 98%.
+# How much the model gets to read. In a test with 20 diseases, the first 50 trials contained 98% of
+# the right ones. In a test with 14 facts from press releases, the first 30 parts contained all 14.
 MAX_TRIALS = 50
-MAX_RELEASE_PARTS = 8
+MAX_RELEASE_PARTS = 30
 
 
 def split(title: str, body: str) -> list[str]:
@@ -38,8 +38,12 @@ class Filters(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
 
-    trials: bool = Field(description="true if clinical trials can answer the question")
-    press_releases: bool = Field(description="true if company news can answer the question")
+    trials: bool = Field(description=(
+        "true for questions about which trials exist, who runs them, or their purpose, phase, "
+        "status or dates"))
+    press_releases: bool = Field(description=(
+        "true for questions about anything a company could have announced: results, side effects, "
+        "agreements, people, plans, money. If unsure, true."))
     topic: str | None = Field(description=(
         "The disease, medicine or subject in a few words, without companies, phases, status or "
         "dates. Null if the question names no subject."))
@@ -57,8 +61,13 @@ class Filters(BaseModel):
     date_type: Literal["started", "planned_start", "first_posted", "last_updated"] | None = Field(
         description=(
             "Which date of a trial the question means. started: it has begun. planned_start: it is "
-            "expected to begin. first_posted: it is new or was registered. Null only if the "
-            "question has no date."))
+            "expected to begin. first_posted: it is new or was registered. Null if the question "
+            "has no date, or is not about trials."))
+    news_from_period: bool = Field(description=(
+        "true only if the question asks what was announced or published in a period, such as 'What "
+        "did X announce in May?' false if the period says when something else happened, such as "
+        "'approved in May' or 'sales in the third quarter'."))
+    latest_news: bool = Field(description="true only if the question asks for the latest news")
     date_from: date | None = Field(description="First day of the period in the question")
     date_to: date | None = Field(description="Last day of the period in the question")
 
@@ -89,13 +98,17 @@ def trial_conditions(filters: Filters) -> str:
 
 
 def release_conditions(filters: Filters) -> str:
-    conditions = ["published BETWEEN %(first_day)s AND %(last_day)s"]
+    conditions = ["true"]
     if filters.companies:
         conditions.append("company ILIKE ANY(%(company_patterns)s)")
+    # The report about the third quarter comes out in the fourth, so a period in the question is
+    # often not the time when the press release was published.
+    if filters.news_from_period:
+        conditions.append("published BETWEEN %(first_day)s AND %(last_day)s")
     return " AND ".join(conditions)
 
 
-def find(filters: Filters) -> tuple[list[dict], list[str]]:
+def find(question: str, filters: Filters) -> tuple[list[dict], list[str]]:
     """The records that fit best, and notes that say how much of the data they are."""
     values = {
         **filters.model_dump(),
@@ -103,29 +116,33 @@ def find(filters: Filters) -> tuple[list[dict], list[str]]:
         "first_day": filters.date_from or date.min,
         "last_day": filters.date_to or date.max,
         "model": config.EMBEDDING_MODEL,
-        "vector": str(openrouter.embed([filters.topic])[0]) if filters.topic else None,
     }
+    # A trial is about one disease, so the topic finds it best. A press release has many small
+    # facts, and only the whole question says which one is meant.
+    topic, whole_question = openrouter.embed([filters.topic or question, question])
+    values.update(topic_vector=str(topic), question_vector=str(whole_question))
     records, notes = [], []
     with store.connect() as conn:
         conn.row_factory = dict_row
         if filters.trials:
             found = conn.execute(trial_query(filters), values).fetchall()
             records += found[:MAX_TRIALS]
-            notes.append(note("trials", len(found), MAX_TRIALS, filters))
+            notes.append(note("trials", len(found), MAX_TRIALS, by_date=not filters.topic))
         if filters.press_releases:
             found = conn.execute(release_query(filters), values).fetchall()
             records += found[:MAX_RELEASE_PARTS]
-            notes.append(note("parts of press releases", len(found), MAX_RELEASE_PARTS, filters))
+            notes.append(note("parts of press releases", len(found), MAX_RELEASE_PARTS,
+                              by_date=filters.latest_news))
     return records, notes
 
 
-def note(kind: str, total: int, limit: int, filters: Filters) -> str:
+def note(kind: str, total: int, limit: int, by_date: bool) -> str:
     """How much of the data was read. The model and the reader get the same sentence."""
     if total <= limit:
         return f"all {total} {kind} that fit the filters"
-    if filters.topic:
-        return f"the {limit} {kind} closest to the topic, out of {total}"
-    return f"only the newest {limit} of {total} {kind} that fit the filters"
+    if by_date:
+        return f"only the newest {limit} of {total} {kind} that fit the filters"
+    return f"the {limit} {kind} closest to the question, out of {total}"
 
 
 def trial_query(filters: Filters) -> str:
@@ -134,16 +151,15 @@ def trial_query(filters: Filters) -> str:
                    ORDER BY last_updated DESC, nct_id"""
     # A trial is as close to the topic as its closest chunk. <=> is the distance between meanings.
     return f"""SELECT trials.* FROM trials
-               JOIN (SELECT source_id, min(embedding <=> %(vector)s::vector) AS distance
+               JOIN (SELECT source_id, min(embedding <=> %(topic_vector)s::vector) AS distance
                      FROM chunks WHERE model = %(model)s GROUP BY source_id) AS index
                     ON source_id = nct_id
                WHERE {trial_conditions(filters)} ORDER BY distance"""
 
 
 def release_query(filters: Filters) -> str:
-    # Without a topic, the first part of each release is enough: it holds the main news.
-    order = "embedding <=> %(vector)s::vector" if filters.topic else "published DESC"
-    first_part_only = "" if filters.topic else "AND position = 0"
+    closest = "embedding <=> %(question_vector)s::vector"
+    order = "published DESC, url, position" if filters.latest_news else closest
     return f"""SELECT url, company, title, published, text FROM press_releases
-               JOIN chunks ON source_id = url AND model = %(model)s {first_part_only}
+               JOIN chunks ON source_id = url AND model = %(model)s
                WHERE {release_conditions(filters)} ORDER BY {order}"""
