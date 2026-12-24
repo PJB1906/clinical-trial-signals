@@ -34,7 +34,7 @@ def chat_reply(content, finish_reason="stop"):
     return {"choices": [{"finish_reason": finish_reason, "message": {"content": content}}]}
 
 
-def test_texts_are_only_sent_to_providers_that_do_not_keep_them(fake_openrouter):
+def test_texts_are_only_sent_to_providers_that_do_not_collect_data(fake_openrouter):
     sent = fake_openrouter({"data": [{"index": 0, "embedding": [1, 0]}]})
     openrouter.embed(["a text"])
     assert sent["body"]["provider"]["data_collection"] == "deny"

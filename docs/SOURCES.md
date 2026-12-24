@@ -18,8 +18,10 @@ change, so check them again before adding a site or if a site complains.
   a browser.
 - At least 2 seconds between requests, and each release is downloaded only once.
 - `robots.txt` is read again on every run. If it stops allowing us, that site is not collected.
-- The full text stays in our own database. Answers and reports name the company and link to the
-  release. Do not publish the texts, and do not put copies of the pages in this repository.
+- The full text is stored only in our own database. Answers and reports name the company and link to
+  the release. Do not publish the texts, and do not put copies of the pages in this repository.
+- Parts of the texts are sent to AI models through OpenRouter, to search them and to write answers.
+  Every request tells OpenRouter to use only providers that do not collect user data.
 - Releases name press contacts and their phone numbers. They are there for journalists. Never turn
   them into sales contacts.
 - Ask both companies first if this becomes a commercial product. Read Orion's terms again before

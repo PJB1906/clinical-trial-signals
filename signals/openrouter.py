@@ -15,7 +15,7 @@ def post(path: str, body: dict) -> dict:
     # In a cloud session the key is added outside the program, so having no key is not an error.
     key = config.OPENROUTER_API_KEY
     headers = {"Authorization": f"Bearer {key}"} if key else {}
-    # Only use providers that do not keep the texts or train on them. See docs/SOURCES.md.
+    # Only use providers that do not collect user data. This is a promise made in docs/SOURCES.md.
     body = {**body, "provider": {"data_collection": "deny", "require_parameters": True}}
     with requests.Session() as session:
         session.mount("https://", HTTPAdapter(max_retries=RETRY))

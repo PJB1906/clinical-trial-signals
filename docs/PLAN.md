@@ -26,7 +26,7 @@ Done when:
       (24 Dec 2026 UTC: 24 releases, then 0 new.)
 - [x] A saved HTML page is used as a test, and a layout change gives a clear error, not empty data.
 
-## Step 3: RAG with pgvector
+## Step 3: RAG with pgvector (done)
 
 Answer questions such as "Which companies started Phase 3 asthma trials this month?" from the
 stored data only.
@@ -37,8 +37,9 @@ stored data only.
 - Model names come from settings.
 
 Done when:
-- [ ] 15 written questions with known answers are checked, and the score is in the README.
-- [ ] A question the data cannot answer gets "not found" and not a guess.
+- [x] 15 written questions with known answers are checked, and the score is in the README.
+      (24 Dec 2026 UTC: 14 of 15.)
+- [x] A question the data cannot answer gets "not found" and not a guess.
 
 ## Step 4: LLM scoring with evaluation
 
