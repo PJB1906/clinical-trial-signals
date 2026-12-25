@@ -1,0 +1,38 @@
+name: daily
+on:
+  schedule:
+    # 00:47 UTC is 6:17 in India. Not on the hour, when GitHub is busiest and may start late.
+    - cron: "47 0 * * *"
+  # Adds a "Run workflow" button, to try it without waiting for the night.
+  workflow_dispatch:
+permissions:
+  contents: read
+# Two runs at the same time would pay for the same scores twice.
+concurrency:
+  group: daily
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      # The search model, so that it is not downloaded every day.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/signals
+          key: search-model-bge-small
+      - run: pip install -r requirements.txt
+      # The keys are given to this step only, not to the installing above.
+      - run: |
+          if [ -z "$DATABASE_URL" ]; then echo "The secret DATABASE_URL is missing"; exit 1; fi
+          python -m signals.flow
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Without these two the job still collects, but it does not score or send.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          HUBSPOT_SERVICE_KEY: ${{ secrets.HUBSPOT_SERVICE_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}

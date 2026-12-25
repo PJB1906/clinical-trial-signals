@@ -71,3 +71,9 @@ Done when:
 ## Step 6: Run without a laptop
 
 Move the database to a hosted PostgreSQL and run the job daily from a scheduler in the cloud.
+
+Done when:
+- [ ] A run started by the schedule, not by hand, writes to the hosted database with the laptop off.
+- [ ] A second run straight after adds no duplicates.
+- [ ] A failed run shows as failed and the owner is told.
+- [ ] A question asked from the laptop is answered from the hosted database.
