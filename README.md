@@ -30,14 +30,14 @@ Sources:
 
 If the data has no answer, the reply is "Not found in the stored data." and not a guess.
 
-**How good is it?** 12 of 15 test questions were answered completely right on 25 December 2026: all
-the right sources, no wrong ones, and the right facts. The database held a month of trials (4,387).
-The day before, with only eight days of trials and a paid search model, it had been 14 of 15. Among
-so many trials the search lost some of the right ones. That is fixed, but the questions have not been
-asked again since. All 4 questions that the data cannot answer got "not found" every time.
+**How good is it?** 14 of 15 test questions were answered completely right on 25 December 2026, with a
+month of trials (4,387): all the right sources, no wrong ones, and the right facts. All 4 questions
+that the data cannot answer got "not found". The one mistake was a missing company, Bayer. The search
+had found its trial, but the model left it out.
 
-The [questions](evals/questions.toml) were written before the system gave its first answer. Two known
-answers were corrected after this test, and the file says why. With them it would have been 13 of 15.
+The [questions](evals/questions.toml) were written before the system gave its first answer. The first
+test with a month of trials scored only 12. After that the search was improved, and two known answers
+were corrected, for reasons given in the file. So new questions may score lower than these 15.
 
 The answers come from `claude-haiku-5-5` and cost about $0.001 each. The search model is
 `BAAI/bge-small-en-v1.5`. Run the test again with `python -m signals.evaluate`, for about 2 cents.

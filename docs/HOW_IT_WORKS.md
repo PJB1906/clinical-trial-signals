@@ -133,8 +133,8 @@ Each of these looked fine until it was compared with the data:
   at place 1,038, because the small search model does not know that "glabellar lines" are wrinkles.
   So the diseases got their own chunk, and the medical names are searched as well. In a test with 28
   everyday topics such as "heart attack", 466 right trials fit into the 50 places. The search found
-  264 of them before and finds 435 now. For that test the medical names were written by hand and not
-  by the model.
+  264 of them before and finds 435 now. For that test the medical names were written by hand. When the
+  model wrote them itself, on the laptop, both lost trials were found and the score was 14 again.
 - **Two known answers were wrong too.** In the same test, a trial of a hair loss medicine was counted
   as wrong, because its list of conditions says only "Healthy". And one food supplement against hot
   flashes was required while another one was forbidden, although the question asks for a medicine.
@@ -165,7 +165,12 @@ SQL query that finds the right sources, so new trials are included by themselves
 only if it lists all the right sources, no wrong ones, and the facts. The score is in the
 [README](../README.md).
 
-The model does not write the same answer every time, so the score can differ by a question or so.
+The model does not write the same answer every time, so the score can differ by a question or so. The
+best example is a trial by Bayer, which compares two forms of a hot flash medicine in healthy women.
+The search finds it, but in six runs the model mentioned it three times and left it out three times.
+
+These 15 questions are no longer a completely fair test, because the search was improved after looking
+at the mistakes. New questions may score lower.
 
 ### Limits
 
