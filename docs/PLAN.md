@@ -60,6 +60,13 @@ Done when:
 
 Push the top signals to a free HubSpot test account, without creating duplicate records.
 
+- One company record for each company, with its best signal: urgency, reason, link and date.
+- HubSpot replaced private apps with service keys in autumn 2026, so we use a service key.
+
+Done when:
+- [ ] The best signals are in a real HubSpot account.
+- [ ] Sending them a second time creates no new record.
+
 ## Step 6: Run without a laptop
 
 Move the database to a hosted PostgreSQL and run the job daily from a scheduler in the cloud.
