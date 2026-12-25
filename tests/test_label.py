@@ -44,6 +44,16 @@ def test_going_back_inside_a_signal_asks_the_same_signal_again(owner):
         "running,high,4", "product,low,3", ",,"]
 
 
+def test_the_owner_is_told_when_it_is_enough(owner, capsys, monkeypatch):
+    monkeypatch.setattr(label, "ENOUGH", 2)
+    owner("n", "q")
+    assert "1 of 3 signals are labelled" in (shown := capsys.readouterr().out)
+    assert "A score needs 2." in shown
+    owner("6", "n", "q")
+    assert "2 of 3 signals are labelled" in (shown := capsys.readouterr().out)
+    assert "That is enough" in shown
+
+
 def test_a_wrong_key_is_asked_again(owner, capsys):
     assert owner("7", "", "?", " H ", "4", "q")[0] == "running,high,4"
     shown = capsys.readouterr().out

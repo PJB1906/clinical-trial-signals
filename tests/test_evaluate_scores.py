@@ -11,6 +11,7 @@ RECORDS = {"NCT1": trial(), "https://example.com/a": NEWS}
 @pytest.fixture
 def signals(monkeypatch, tmp_path):
     monkeypatch.setattr(label, "FILE", tmp_path / "signals.csv")
+    monkeypatch.setattr(label, "ENOUGH", 2)
     monkeypatch.setattr(evaluate_scores, "RESULTS", tmp_path / "model_labels.csv")
     monkeypatch.setattr(scoring, "load", lambda signal, version: RECORDS[signal])
     label.write([
@@ -29,13 +30,21 @@ def test_each_class_is_counted_on_its_own():
         "  none       0 of  1   instead: 1 high"]
 
 
-def test_the_model_is_not_asked_before_everything_is_labelled(signals, monkeypatch):
+def test_the_model_is_not_asked_before_enough_is_labelled(signals, monkeypatch):
     rows = label.read()
     rows[1]["urgency"] = ""
     label.write(rows)
     monkeypatch.setattr(models, "ask", lambda *arguments: pytest.fail("the model was asked"))
-    with pytest.raises(SystemExit, match="1 are left"):
+    with pytest.raises(SystemExit, match="at least 2 signals .* there are 1"):
         evaluate_scores.main()
+
+
+def test_signals_without_a_label_are_left_out(signals, monkeypatch, capsys):
+    rows = label.read()
+    label.write([*rows, {**rows[0], "type": "", "relevance": "", "urgency": ""}])
+    monkeypatch.setattr(evaluate_scores, "WAYS", {"rules": scoring.score_by_rules})
+    evaluate_scores.main()
+    assert "relevance: 2 of 2 right" in capsys.readouterr().out
 
 
 def test_all_ways_are_compared_and_saved(signals, monkeypatch, capsys):

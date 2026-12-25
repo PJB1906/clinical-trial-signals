@@ -24,4 +24,7 @@ WITH kinds (kind, wanted) AS (VALUES
     (SELECT DISTINCT ON (regexp_replace(title, '[0-9.,]+', '', 'g')) url, ''
      FROM press_releases ORDER BY regexp_replace(title, '[0-9.,]+', '', 'g'), md5(url))
 )
-SELECT signal, version, '' AS type, '' AS relevance, '' AS urgency FROM chosen ORDER BY md5(signal);
+-- Mixed once more with other random numbers. The trials were chosen because their first ones are small,
+-- so with the same ones all trials would come before the press releases.
+SELECT signal, version, '' AS type, '' AS relevance, '' AS urgency
+FROM chosen ORDER BY md5('order ' || signal);

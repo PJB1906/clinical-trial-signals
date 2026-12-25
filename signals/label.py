@@ -3,7 +3,8 @@
     python -m signals.label
 
 Do this before you see any label from the model, because its opinion would change yours. Everything
-is saved after each signal, so you can stop with q and go on later.
+is saved after each signal, so you can stop with q and go on later. 30 signals are enough for a
+first score, and all 50 make it more exact.
 """
 import csv
 import textwrap
@@ -16,6 +17,7 @@ FILE = Path(__file__).parent.parent / "evals" / "signals.csv"
 # Urgency depends on the date. So the owner and the model both label as if it were this day.
 TODAY = date(2026, 12, 25)
 WIDTH = 100
+ENOUGH = 30  # with fewer, most classes would have only one or two examples
 
 # For each key: the label, and the guide in short, so that nobody has to scroll up.
 QUESTIONS = {
@@ -96,7 +98,8 @@ def label(record: dict) -> dict | str:
 
 
 def show(row: dict, record: dict, place: int, total: int) -> None:
-    print(f"\n\n{'=' * WIDTH}\nSignal {place + 1} of {total}. Imagine that today is {TODAY}.\n")
+    print(f"\n\n{'=' * WIDTH}\nSignal {place + 1} of {total} ({ENOUGH} are enough). "
+          f"Imagine that today is {TODAY}.\n")
     for line in scoring.text(record, TODAY).splitlines():
         print(textwrap.fill(line, WIDTH))
     if row["urgency"]:
@@ -122,7 +125,8 @@ def main() -> None:
         write(rows)
         place = first_open(rows)
     done = sum(bool(row["urgency"]) for row in rows)
-    print(f"\n{done} of {len(rows)} signals are labelled and saved in {FILE.name}.")
+    print(f"\n{done} of {len(rows)} signals are labelled and saved in {FILE.name}. "
+          + ("That is enough for a score." if done >= ENOUGH else f"A score needs {ENOUGH}."))
 
 
 if __name__ == "__main__":
