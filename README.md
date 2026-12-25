@@ -83,6 +83,9 @@ PostgreSQL. It needs these secrets in the repository:
 | `ANTHROPIC_API_KEY` | scoring; without it nothing is scored |
 | `HUBSPOT_SERVICE_KEY` | sending to HubSpot; without it nothing is sent |
 
+To turn the daily run off or on, open the Actions tab, choose **daily**, and use **Disable workflow**
+(under the three dots) or **Enable workflow**. While it is off it cannot be started by hand either.
+
 ## Run it on your laptop
 
 You need Python 3.11 or newer and Docker. These commands work in the Command Prompt and in PowerShell.

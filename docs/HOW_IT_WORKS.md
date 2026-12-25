@@ -309,6 +309,16 @@ under two minutes. It read 475 trials and found no new one, because the copy alr
 updated 20 companies in HubSpot and created none. There was nothing to score, so the Anthropic key
 has not been used there yet.
 
+A second run, from the main branch, also added nothing. A question asked from the laptop was
+answered from the hosted database. To test a failure, one run got a wrong database address. It was
+shown as failed and GitHub sent an email.
+
+### Turning it off, and what it costs
+
+GitHub has a switch for it: **Disable workflow**. Only scoring costs money, and each signal is
+scored once. So running once a week costs about the same as every day. Money is saved only when
+the job is off for more than 7 days, and then the older news is never scored.
+
 ### Limits
 
 - GitHub can start a scheduled job late. It turns the schedule off after 60 days in which nothing

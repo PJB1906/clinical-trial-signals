@@ -77,6 +77,7 @@ Move the database to a hosted PostgreSQL and run the job daily from a scheduler 
 
 Done when:
 - [ ] A run started by the schedule, not by hand, writes to the hosted database with the laptop off.
-- [ ] A second run straight after adds no duplicates.
-- [ ] A failed run shows as failed and the owner is told.
-- [ ] A question asked from the laptop is answered from the hosted database.
+- [x] A second run straight after adds no duplicates. (25 Dec 2026: 0 new trials, 0 new companies.)
+- [x] A failed run shows as failed and the owner is told. (25 Dec 2026: a wrong database address
+      on purpose, and GitHub sent an email.)
+- [x] A question asked from the laptop is answered from the hosted database.
