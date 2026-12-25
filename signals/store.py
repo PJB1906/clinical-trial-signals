@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import psycopg
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from signals import config
@@ -129,6 +130,22 @@ def save_release(release: dict, run_id: int) -> int:
                ON CONFLICT (url) DO NOTHING""",
             {**release, "run_id": run_id},
         ).rowcount
+
+
+def press_release(url: str) -> dict | None:
+    with connect() as conn:
+        conn.row_factory = dict_row
+        return conn.execute("SELECT * FROM press_releases WHERE url = %s", (url,)).fetchone()
+
+
+def trial_version(nct_id: str, version: str) -> dict | None:
+    """One version of a trial, as the API sent it. The start of its fingerprint is enough."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT raw FROM trial_versions WHERE nct_id = %s AND starts_with(content_hash, %s)",
+            (nct_id, version),
+        ).fetchone()
+    return row and row[0]
 
 
 def all_texts() -> list[tuple[str, str, list[str], str]]:

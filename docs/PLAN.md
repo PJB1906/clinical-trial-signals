@@ -47,6 +47,9 @@ Done when:
 Label each signal by type, urgency (1 to 5) and relevance, as JSON checked against a schema.
 Not every model supports structured output, so always validate the reply.
 
+- The signals are for a sales team that sells help with running clinical trials. (Decided on 25 Dec
+  2026.) What the labels mean is in `signals/scoring_guide.md`, for the owner and for the model.
+
 Done when:
 - [ ] The owner has labelled 50 signals by hand, before seeing the model's labels.
 - [ ] Accuracy against those labels is reported per class for at least two prompts or models.

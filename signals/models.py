@@ -12,6 +12,10 @@ from signals import config
 ANTHROPIC_URL = "https://api.anthropic.com"
 
 
+class NoAnswer(ValueError):
+    """The model stopped before its answer was complete, or refused to give one."""
+
+
 @cache
 def search_model() -> TextEmbedding:
     """Downloaded once, about 70 MB. After that it needs no internet, no key and no money."""
@@ -39,5 +43,5 @@ def ask(system: str, user: str, shape: type[BaseModel]) -> BaseModel:
         output_format=shape,
     )
     if reply.stop_reason != "end_turn" or reply.parsed_output is None:
-        raise ValueError(f"Claude did not give a full answer: {reply.stop_reason}")
+        raise NoAnswer(f"Claude did not give a full answer: {reply.stop_reason}")
     return reply.parsed_output
