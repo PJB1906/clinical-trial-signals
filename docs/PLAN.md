@@ -51,7 +51,9 @@ Not every model supports structured output, so always validate the reply.
   2026.) What the labels mean is in `signals/scoring_guide.md`, for the owner and for the model.
 
 Done when:
-- [ ] The owner has labelled 50 signals by hand, before seeing the model's labels.
+- [ ] The owner has checked suggested labels for 50 signals one by one, before seeing the model's
+      labels. (Changed on 25 Dec 2026. The first plan was to label all 50 by hand. A suggestion can
+      influence the owner, so the score can look a little better than it is.)
 - [ ] Accuracy against those labels is reported per class for at least two prompts or models.
 
 ## Step 5: Send to a CRM

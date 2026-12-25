@@ -1,7 +1,7 @@
 """Score a signal for the sales team: what happened, how relevant it is and how soon to call.
 
-A signal is a trial or a press release. The rules are in scoring_guide.md. The owner used the same
-rules to label the 50 signals in evals/signals.csv by hand.
+A signal is a trial or a press release. The rules are in scoring_guide.md. The labels of the 50
+signals in evals/signals.csv, which the model is tested with, follow the same rules.
 """
 from datetime import date
 from pathlib import Path

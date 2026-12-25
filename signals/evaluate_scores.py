@@ -1,9 +1,9 @@
-"""Let the model label the same signals and compare its labels with the owner's.
+"""Let the model label the same 50 signals and compare its labels with the owner's.
 
     python -m signals.evaluate_scores
 
-There are two versions of the instructions, and simple rules without AI for comparison. For 50
-signals the model is asked 100 times, which costs about 3 cents and takes a few minutes.
+There are two versions of the instructions, and simple rules without AI for comparison. The model
+is asked 100 times, which costs about 3 cents and takes a few minutes.
 """
 import csv
 import sys
@@ -77,10 +77,10 @@ def differences(rows: list[dict], labels: list[dict]) -> str:
 
 
 def main() -> None:
-    rows = [row for row in label.read() if row["urgency"]]
-    if len(rows) < label.ENOUGH:
-        sys.exit(f"Label at least {label.ENOUGH} signals by hand first, with "
-                 f"python -m signals.label. So far there are {len(rows)}.")
+    rows = label.read()
+    left = sum(not row["urgency"] for row in rows)
+    if left:
+        sys.exit(f"Check all signals first, with python -m signals.label. {left} are left.")
     records = [scoring.load(row["signal"], row["version"]) for row in rows]
     results = []
     for way, score in WAYS.items():
