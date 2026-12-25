@@ -5,9 +5,6 @@ on:
     - cron: "47 0 * * *"
   # Adds a "Run workflow" button, to try it without waiting for the night.
   workflow_dispatch:
-  # Only while testing this branch. Removed before it is merged.
-  push:
-    branches: [feature/cloud]
 permissions:
   contents: read
 # Two runs at the same time would pay for the same scores twice.

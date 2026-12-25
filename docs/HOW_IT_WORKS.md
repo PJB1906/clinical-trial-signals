@@ -283,3 +283,35 @@ stand-in. It uses the same `send` function.
 - We write only our own fields and the name. If a salesperson changes the name, the next signal
   changes it back.
 - An old signal stays in HubSpot until the company has a new one. The date shows how old it is.
+
+## Step 6: Running without a laptop
+
+Before this step the job ran only while the laptop was on. Now two things live in the cloud:
+
+- **The database** is on Neon, a hosted PostgreSQL with pgvector.
+- **The schedule** is GitHub Actions. Every morning at 6:17 Indian time GitHub starts a new, empty
+  machine, installs the program, runs `python -m signals.flow` once and throws the machine away.
+  So everything that must be kept is in the database.
+
+Prefect still runs the steps and retries them. Its own schedule is not used here, because it needs
+a program that runs all the time.
+
+The keys are **GitHub secrets**. GitHub gives them to the one step that runs the job, and hides them
+in the log. They are not in the code.
+
+The data was copied from the laptop with `pg_dump` and `pg_restore`, so nothing had to be collected
+or scored a second time. It was 42 MB.
+
+### How it was tested
+
+On 25 December 2026 the job ran once on GitHub, from the branch and not yet by the schedule. It took
+under two minutes. It read 475 trials and found no new one, because the copy already had them. It
+updated 20 companies in HubSpot and created none. There was nothing to score, so the Anthropic key
+has not been used there yet.
+
+### Limits
+
+- GitHub can start a scheduled job late. It turns the schedule off after 60 days in which nothing
+  happened in the repository.
+- The repository is public, so the logs of the runs are public too.
+- The free database holds 1 GB. Every version of every trial is kept, so it keeps growing.
