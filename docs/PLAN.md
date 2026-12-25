@@ -39,8 +39,8 @@ stored data only.
 
 Done when:
 - [x] 15 written questions with known answers are checked, and the score is in the README.
-      (25 Dec 2026, on the laptop with a month of trials: 12 of 15. Then the search was improved, so
-      the questions have to be asked again.)
+      (25 Dec 2026, on the laptop with a month of trials: 12 of 15. Then the search was improved and
+      two known answers were corrected, so the questions have to be asked again.)
 - [x] A question the data cannot answer gets "not found" and not a guess.
 
 ## Step 4: LLM scoring with evaluation

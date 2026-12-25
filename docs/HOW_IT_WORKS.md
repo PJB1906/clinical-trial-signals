@@ -135,6 +135,10 @@ Each of these looked fine until it was compared with the data:
   everyday topics such as "heart attack", 466 right trials fit into the 50 places. The search found
   264 of them before and finds 435 now. For that test the medical names were written by hand and not
   by the model.
+- **Two known answers were wrong too.** In the same test, a trial of a hair loss medicine was counted
+  as wrong, because its list of conditions says only "Healthy". And one food supplement against hot
+  flashes was required while another one was forbidden, although the question asks for a medicine.
+  Both were corrected, with the reason next to them. The real mistakes in that test still count.
 
 A search by exact words was tried as well. It did not find more, so it was left out.
 
@@ -157,7 +161,7 @@ simplest to use.
 ### How good is it?
 
 `python -m signals.evaluate` asks the 15 questions in `evals/questions.toml`. Each question has its own
-SQL query that finds the right sources, so they stay right when new data arrives. An answer counts
+SQL query that finds the right sources, so new trials are included by themselves. An answer counts
 only if it lists all the right sources, no wrong ones, and the facts. The score is in the
 [README](../README.md).
 

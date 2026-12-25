@@ -35,7 +35,7 @@ def problems(question: dict, result: ask.Answer) -> list[str]:
 
 
 def sources(sql: str | None) -> set[str]:
-    """The known sources. They are found with SQL, so they stay right when new data arrives."""
+    """The known sources. They are found with SQL, so new trials are included by themselves."""
     if sql is None:
         return set()
     with store.connect() as conn:
