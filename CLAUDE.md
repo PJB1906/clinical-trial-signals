@@ -11,8 +11,8 @@ questions about it. The plan and the definition of done for each step are in `do
   else you see.
 - Name branches after the work, such as `feature/scraping`. Do not open pull requests; the owner does.
 - Do not add a licence.
-- Never ask for, print or commit an API key. `OPENROUTER_API_KEY` may be absent in a cloud session,
-  because the key is added to the request outside the session. Send the request anyway.
+- Never ask for, print or commit an API key. `ANTHROPIC_API_KEY` exists only in `.env` on the owner's
+  laptop. A cloud session has no key, so anything that calls Claude has to run on the laptop.
 - Work on one step of the plan at a time and stop when its checks pass.
 - Do not claim something works unless you ran it. Say what was not run.
 
