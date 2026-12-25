@@ -70,8 +70,18 @@ python -m signals.crm send     creates or updates them in HubSpot
 
 With a `HUBSPOT_SERVICE_KEY` in `.env` the daily job sends them by itself. Each company is one record,
 however often it is sent. Tested in a HubSpot developer test account: the first `send` created 20
-companies, and the second created none. The sending inside the daily job was only tested with a
-stand-in for HubSpot.
+companies, and the second created none.
+
+## Run it every day without a laptop
+
+[GitHub Actions](.github/workflows/daily.yml) starts the job every morning, and the data is in a hosted
+PostgreSQL. It needs these secrets in the repository:
+
+| Secret | What for |
+|---|---|
+| `DATABASE_URL` | the hosted database, needed |
+| `ANTHROPIC_API_KEY` | scoring; without it nothing is scored |
+| `HUBSPOT_SERVICE_KEY` | sending to HubSpot; without it nothing is sent |
 
 ## Run it on your laptop
 
