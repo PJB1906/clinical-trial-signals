@@ -39,6 +39,11 @@ def test_the_owner_can_go_back_and_correct(owner):
     assert owner(*keys) == ["running,low,2", ",,", ",,"]
 
 
+def test_going_back_inside_a_signal_asks_the_same_signal_again(owner):
+    assert owner("h", "4", "5", "b", "6", "h", "b", "5", "l", "3", "q") == [
+        "running,high,4", "product,low,3", ",,"]
+
+
 def test_a_wrong_key_is_asked_again(owner, capsys):
     assert owner("7", "", "?", " H ", "4", "q")[0] == "running,high,4"
     shown = capsys.readouterr().out

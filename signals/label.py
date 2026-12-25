@@ -17,12 +17,28 @@ FILE = Path(__file__).parent.parent / "evals" / "signals.csv"
 TODAY = date(2026, 12, 25)
 WIDTH = 100
 
+# For each key: the label, and the guide in short, so that nobody has to scroll up.
 QUESTIONS = {
-    "type": {"1": "planned", "2": "running", "3": "finished", "4": "stopped", "5": "product",
-             "6": "company"},
-    "relevance": {"h": "high", "l": "low", "n": "none"},
-    "urgency": {"5": "this week", "4": "this month", "3": "in the next months", "2": "no hurry",
-                "1": "do not call"},
+    "type": {
+        "1": ("planned", "a trial that has not started yet"),
+        "2": ("running", "a trial that has started"),
+        "3": ("finished", "a trial that has ended, or its results"),
+        "4": ("stopped", "a trial that was stopped early, paused or cancelled"),
+        "5": ("product", "an approval, a price or the right to sell a medicine"),
+        "6": ("company", "money, shares, people or meetings"),
+    },
+    "relevance": {
+        "h": ("high", "needs many people or hospitals, or people who are hard to find"),
+        "l": ("low", "looks for people, but the trial is small or simple"),
+        "n": ("none", "looks for nobody, or the news is not about a trial"),
+    },
+    "urgency": {
+        "5": ("5", "call this week: starts in the next 3 months, or should have started already"),
+        "4": ("4", "call this month: started in the last 3 months"),
+        "3": ("3", "call in the next months: starts later, or has no date yet"),
+        "2": ("2", "no hurry: started more than 3 months ago and still takes people"),
+        "1": ("1", "do not call"),
+    },
 }
 
 
@@ -47,7 +63,9 @@ def ask_owner(name: str) -> str:
     """The key the owner types: an answer, b to go back or q to stop."""
     answers = QUESTIONS[name]
     while True:
-        print(f"\n{name}:  " + "   ".join(f"{key} = {answers[key]}" for key in answers))
+        print(f"\n{name}?")
+        for key, (value, meaning) in answers.items():
+            print(f"  {key}  {value:9} {meaning}" if key != value else f"  {key}  {meaning}")
         key = input("> ").strip().lower()
         if key == "?":
             print(f"\n{scoring.GUIDE}")
@@ -60,6 +78,7 @@ def ask_owner(name: str) -> str:
 def label(record: dict) -> dict | str:
     """The three labels for one signal. Or b or q, if the owner wants to go back or stop."""
     labels = {"type": scoring.TYPE_OF_STATUS.get(record.get("status"))}
+    first = True
     for name, answers in QUESTIONS.items():
         if labels.get(name):
             continue  # the status of a trial has already decided its type
@@ -67,15 +86,18 @@ def label(record: dict) -> dict | str:
             labels[name] = "1"
             continue
         key = ask_owner(name)
+        if key == "b" and not first:
+            return label(record)  # correct this signal, not the one before
         if key in ("b", "q"):
             return key
-        labels[name] = key if name == "urgency" else answers[key]
+        labels[name] = answers[key][0]
+        first = False
     return labels
 
 
 def show(row: dict, record: dict, place: int, total: int) -> None:
     print(f"\n\n{'=' * WIDTH}\nSignal {place + 1} of {total}. Imagine that today is {TODAY}.\n")
-    for line in scoring.text(record).splitlines():
+    for line in scoring.text(record, TODAY).splitlines():
         print(textwrap.fill(line, WIDTH))
     if row["urgency"]:
         print(f"\nYour labels so far: {row['type']}, {row['relevance']}, {row['urgency']}")
@@ -84,7 +106,7 @@ def show(row: dict, record: dict, place: int, total: int) -> None:
 def main() -> None:
     rows = read()
     print(scoring.GUIDE)
-    print("Keys: ? shows this guide again, b goes back to the signal before, q stops.")
+    print("Keys: ? shows this guide again, b goes back to correct something, q stops.")
     place = first_open(rows)
     while place < len(rows):
         row = rows[place]

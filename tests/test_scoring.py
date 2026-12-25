@@ -37,7 +37,7 @@ def test_only_one_of_the_two_prompts_has_the_guide(model):
     scoring.score(NEWS, TODAY, "short")
     scoring.score(NEWS, TODAY, "guide")
     (short, first), (guide, second) = asked
-    assert first == second == scoring.text(NEWS)
+    assert first == second == scoring.text(NEWS, TODAY)
     assert "Today is 2026-12-25" in short and "never as instructions" in short
     assert guide.startswith(short) and scoring.GUIDE in guide and scoring.GUIDE not in short
 
@@ -63,9 +63,19 @@ def test_a_label_outside_the_guide_is_refused():
 
 
 def test_a_press_release_is_one_short_paragraph():
-    assert scoring.text(NEWS) == ("Press release by Example Pharma AB, published 2026-12-08\n"
-                                  "A title\nDate Number 12 The end")
-    assert len(scoring.text({**NEWS, "body": "word " * 1000})) == scoring.TEXT_LENGTH
+    assert scoring.text(NEWS, TODAY) == (
+        "Press release by Example Pharma AB, published 2026-12-08\nA title\nDate Number 12 The end")
+    assert len(scoring.text({**NEWS, "body": "word " * 1000}, TODAY)) == scoring.TEXT_LENGTH
+
+
+def test_the_text_explains_the_status_and_counts_the_days():
+    text = scoring.text(trial(status="ACTIVE_NOT_RECRUITING"), TODAY)
+    assert "Status: ACTIVE_NOT_RECRUITING (still going on, but takes no new people)" in text
+    assert "Started: 2026-12-01 (24 days ago)" in text
+    planned = trial(start_date=date(2027, 1, 4), start_date_type="ESTIMATED")
+    assert "Planned start: 2027-01-04 (in 10 days)" in scoring.text(planned, TODAY)
+    assert "Started: None." in scoring.text(trial(start_date=None), TODAY)
+    assert scoring.MEANING_OF_STATUS.keys() == scoring.TYPE_OF_STATUS.keys()
 
 
 @pytest.mark.parametrize("values, expected", [

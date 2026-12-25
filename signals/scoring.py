@@ -28,6 +28,17 @@ TYPE_OF_STATUS = {
     "ACTIVE_NOT_RECRUITING": "running", "COMPLETED": "finished", "TERMINATED": "stopped",
     "SUSPENDED": "stopped", "WITHDRAWN": "stopped",
 }
+# The words of ClinicalTrials.gov are hard to understand, so the text explains them.
+MEANING_OF_STATUS = {
+    "NOT_YET_RECRUITING": "has not started, will look for people",
+    "RECRUITING": "looks for people now",
+    "ENROLLING_BY_INVITATION": "takes only people it has invited",
+    "ACTIVE_NOT_RECRUITING": "still going on, but takes no new people",
+    "COMPLETED": "has ended as planned",
+    "TERMINATED": "was stopped early and will not go on",
+    "SUSPENDED": "is paused and may go on later",
+    "WITHDRAWN": "was cancelled before anyone took part",
+}
 
 
 class Label(BaseModel):
@@ -59,16 +70,24 @@ def load(signal: str, version: str = "") -> dict:
     return record
 
 
-def text(record: dict) -> str:
+def text(record: dict, today: date) -> str:
     """What is read about a signal. The owner and the model get exactly the same."""
+    record = dict(record)
     if "url" in record:
         # As one paragraph, because a table in a press release has every number on its own line.
-        record = {**record, "text": f"{record['title']}\n{' '.join(record['body'].split())}"}
+        record["text"] = f"{record['title']}\n{' '.join(record['body'].split())}"
+    else:
+        record["status"] += f" ({MEANING_OF_STATUS.get(record['status'], 'unknown')})"
+        if record["start_date"]:
+            # Counting days is exact work, so neither the owner nor the model has to do it.
+            days = (record["start_date"] - today).days
+            distance = f"in {days} days" if days >= 0 else f"{-days} days ago"
+            record["start_date"] = f"{record['start_date']} ({distance})"
     return ask.describe(record)[:TEXT_LENGTH]
 
 
 def score(record: dict, today: date, prompt: str = "guide") -> Label:
-    label = models.ask(PROMPTS[prompt].format(today=today), text(record), Label)
+    label = models.ask(PROMPTS[prompt].format(today=today), text(record, today), Label)
     label.type = TYPE_OF_STATUS.get(record.get("status"), label.type)
     if label.relevance == "none":
         label.urgency = 1  # the guide says so, but the model can forget it
