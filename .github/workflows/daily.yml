@@ -5,6 +5,9 @@ on:
     - cron: "47 0 * * *"
   # Adds a "Run workflow" button, to try it without waiting for the night.
   workflow_dispatch:
+  # Only for one test of a failed run. Removed right after.
+  push:
+    branches: [feature/cloud]
 permissions:
   contents: read
 # Two runs at the same time would pay for the same scores twice.
@@ -31,7 +34,7 @@ jobs:
           if [ -z "$DATABASE_URL" ]; then echo "The secret DATABASE_URL is missing"; exit 1; fi
           python -m signals.flow
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: postgresql://nobody@localhost:1/nothing
           # Without these two the job still collects, but it does not score or send.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HUBSPOT_SERVICE_KEY: ${{ secrets.HUBSPOT_SERVICE_KEY }}
