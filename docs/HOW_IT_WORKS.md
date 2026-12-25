@@ -244,3 +244,42 @@ The types are only tested on press releases, because the status gives away the t
 - An urgency is right on the day of the score. It is not counted again when time passes.
 - If the job is off for more than 7 days, older news is not scored. `SCORE_DAYS` changes that.
 - Without an Anthropic key nothing is scored. The rest of the daily job still works.
+
+## Step 5: Sending the best signals to HubSpot
+
+HubSpot is a CRM, the program where a sales team keeps its companies and notes. The daily job puts the
+best signals there, so that nobody has to look into our database.
+
+1. **SQL picks the best signal of each company.** Only signals of the last 7 days with high relevance
+   and an urgency of 4 or 5, and at most 20 companies a day.
+2. **Our own fields are created in HubSpot** if they are missing: urgency, reason, link, date and the
+   company key.
+3. **The companies are sent with "create or update"** (an upsert). HubSpot looks for the company key.
+   If it finds it, the record is updated. If not, a new one is created.
+
+### Why there are no duplicates
+
+The company key is the name in small letters, and HubSpot allows each key only once. So HubSpot itself
+prevents a second record, even if our program crashes in the middle and sends everything again. This
+is the same idea as the primary key and `ON CONFLICT` in our own database. A program for which it does
+not matter whether it runs once or twice is called idempotent.
+
+That is also why a failed request can simply be tried again.
+
+### How it was tested
+
+The tests use a stand-in for HubSpot. On 25 December 2026 it was also run against HubSpot itself,
+from the laptop, with a service key that may only read and write companies and their fields. The
+first `send` created 20 companies. The second created none and updated the same 20.
+
+This was done in a developer test account and not in the main account, so that companies from a test
+are not mixed with real customers. The daily job's own step for HubSpot has only been run with the
+stand-in. It uses the same `send` function.
+
+### Limits
+
+- Two different names of one company, such as "Astellas Pharma Inc" and "Astellas Pharma Global
+  Development", become two records.
+- We write only our own fields and the name. If a salesperson changes the name, the next signal
+  changes it back.
+- An old signal stays in HubSpot until the company has a new one. The date shows how old it is.

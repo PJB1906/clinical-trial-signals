@@ -184,6 +184,28 @@ def save_score(record: dict, label: dict, model: str) -> None:
         )
 
 
+def top_signals(since: date, limit: int) -> list[dict]:
+    """The best new signal of each company, the most urgent ones first.
+
+    Only signals of high relevance that need a call this month. One for each company, because the
+    sales team calls a company and not a trial.
+    """
+    with connect() as conn:
+        conn.row_factory = dict_row
+        return conn.execute(
+            """SELECT * FROM (
+                   SELECT DISTINCT ON (lower(company)) company, signal, urgency, reason,
+                          scored_at::date AS scored_on
+                   FROM scores JOIN (SELECT nct_id AS id, sponsor AS company FROM trials UNION ALL
+                                     SELECT url, company FROM press_releases) AS sources
+                               ON id = signal
+                   WHERE relevance = 'high' AND urgency >= 4 AND scored_at >= %s AND company <> ''
+                   ORDER BY lower(company), urgency DESC, scored_at DESC, signal DESC
+               ) AS best ORDER BY urgency DESC, scored_on DESC, lower(company) LIMIT %s""",
+            (since, limit),
+        ).fetchall()
+
+
 def all_texts() -> list[tuple[str, str, list[str], str]]:
     """Every trial and press release as (id, title, conditions, text), for the search index."""
     with connect() as conn:

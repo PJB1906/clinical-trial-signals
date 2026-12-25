@@ -127,6 +127,7 @@ def test_one_broken_source_does_not_stop_the_others(db, monkeypatch):
     monkeypatch.setattr(flow, "collect_press_releases", fake_news)
     monkeypatch.setattr(flow, "update_search_index", lambda return_state: Completed())
     monkeypatch.setattr(flow, "score_signals", lambda return_state: Completed())
+    monkeypatch.setattr(flow, "send_to_crm", lambda return_state: Completed())
     with pytest.raises(RuntimeError, match="^orionpharma.com: Found no releases$"):
         flow.collect_all.fn()
     assert ran == ["orionpharma.com", "bioarctic.com"]

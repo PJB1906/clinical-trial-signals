@@ -34,3 +34,8 @@ CHAT_MODEL = os.getenv("CHAT_MODEL") or "claude-haiku-5-5"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 # Only news from the last days is scored, so the first run does not pay for thousands of old trials.
 SCORE_DAYS = int(os.getenv("SCORE_DAYS", "7"))
+
+# The CRM of the sales team. Without a key nothing is sent.
+HUBSPOT_SERVICE_KEY = os.getenv("HUBSPOT_SERVICE_KEY", "")
+# How many companies at most are sent in one day. A long list helps nobody.
+CRM_COMPANIES = int(os.getenv("CRM_COMPANIES", "20"))

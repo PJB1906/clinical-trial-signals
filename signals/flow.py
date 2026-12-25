@@ -1,4 +1,5 @@
-"""The daily job: collect trials and press releases, update the search index and score the news.
+"""The daily job: collect trials and press releases, update the search index, score the news and
+send the best signals to the CRM.
 
 Run once:            python -m signals.flow
 Run every day:       python -m signals.flow --serve
@@ -14,11 +15,14 @@ from prefect import flow, get_run_logger, task
 from prefect.schedules import Cron
 from pydantic import ValidationError
 
-from signals import clinicaltrials, config, models, press_releases, scoring, search, store
+from signals import (
+    clinicaltrials, config, crm, models, press_releases, scoring, search, store,
+)
 
 SOURCE = clinicaltrials.SOURCE
 INDEX = "search index"
 SCORES = "scores"
+CRM = "HubSpot"
 TEXTS_AT_ONCE = 50  # saved after each group, so a stopped run does not start from zero
 
 
@@ -177,6 +181,25 @@ def score_signals() -> dict:
     return total
 
 
+@flow(name="send-to-crm")
+def send_to_crm() -> dict:
+    """Send the best new signals to HubSpot. Sending them again changes nothing."""
+    logger = get_run_logger()
+    total = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
+    if not config.HUBSPOT_SERVICE_KEY:
+        logger.info("Nothing was sent to HubSpot, because there is no HUBSPOT_SERVICE_KEY")
+        return total
+    run_id = store.start_run(CRM, since=None)
+    try:
+        total["new"], total["changed"] = crm.send(crm.best_signals(date.today()))
+    except Exception as error:
+        store.finish_run(run_id, total, error=str(error)[:500])
+        raise
+    store.finish_run(run_id, total)
+    logger.info("Done: %s", total)
+    return total
+
+
 def send_alert(flow, flow_run, state) -> None:
     """Prefect calls this when the daily job has failed."""
     if config.ALERT_WEBHOOK_URL:
@@ -194,6 +217,7 @@ def collect_all(since: date | None = None) -> None:
         outcomes[site_name] = collect_press_releases(site_name, return_state=True)
     outcomes[INDEX] = update_search_index(return_state=True)
     outcomes[SCORES] = score_signals(return_state=True)
+    outcomes[CRM] = send_to_crm(return_state=True)
 
     problems = [
         f"{source}: {state.result(raise_on_failure=False)}"
