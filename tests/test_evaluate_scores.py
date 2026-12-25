@@ -13,7 +13,7 @@ def signals(monkeypatch, tmp_path):
     monkeypatch.setattr(label, "FILE", tmp_path / "signals.csv")
     monkeypatch.setattr(evaluate_scores, "RESULTS", tmp_path / "model_labels.csv")
     monkeypatch.setattr(scoring, "load", lambda signal, version: RECORDS[signal])
-    label.write([
+    label.write(label.FILE, [
         {"signal": "NCT1", "version": "", "type": "running", "relevance": "high", "urgency": "4"},
         {"signal": "https://example.com/a", "version": "", "type": "product", "relevance": "none",
          "urgency": "1"}])
@@ -30,9 +30,9 @@ def test_each_class_is_counted_on_its_own():
 
 
 def test_the_model_is_not_asked_before_everything_is_checked(signals, monkeypatch):
-    rows = label.read()
+    rows = label.read(label.FILE)
     rows[1]["urgency"] = ""
-    label.write(rows)
+    label.write(label.FILE, rows)
     monkeypatch.setattr(models, "ask", lambda *arguments: pytest.fail("the model was asked"))
     with pytest.raises(SystemExit, match="1 are left"):
         evaluate_scores.main()

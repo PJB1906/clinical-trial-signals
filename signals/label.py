@@ -1,12 +1,17 @@
 """Check the labels of the 50 signals in evals/signals.csv, one by one.
 
     python -m signals.label
+    python -m signals.label blind
 
 An AI has suggested labels in evals/suggestions.csv. The owner reads each signal and agrees or
 corrects them, before seeing what the model says that we test. Everything is saved after each
 signal, so you can stop with q and go on later.
+
+A suggestion can influence the owner. So "blind" shows 10 other signals without any suggestion. How
+often the owner and the AI agree there says how good the suggested labels are.
 """
 import csv
+import sys
 import textwrap
 from datetime import date
 from pathlib import Path
@@ -14,6 +19,7 @@ from pathlib import Path
 from signals import scoring
 
 FILE = Path(__file__).parent.parent / "evals" / "signals.csv"
+BLIND_FILE = FILE.parent / "blind_signals.csv"
 SUGGESTIONS = FILE.parent / "suggestions.csv"
 # Urgency depends on the date. So the owner and the model both label as if it were this day.
 TODAY = date(2026, 12, 25)
@@ -44,24 +50,19 @@ QUESTIONS = {
 }
 
 
-def read() -> list[dict]:
-    with FILE.open(encoding="utf-8", newline="") as file:
+def read(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as file:
         return list(csv.DictReader(file))
 
 
-def read_suggestions() -> dict[str, dict]:
-    with SUGGESTIONS.open(encoding="utf-8", newline="") as file:
-        return {row["signal"]: row for row in csv.DictReader(file)}
-
-
 def corrected(rows: list[dict], suggestions: dict[str, dict]) -> int:
-    """For how many signals the owner chose other labels than the suggested ones."""
+    """How many signals have other labels than the suggested ones."""
     return sum(any(row[name] != suggestions[row["signal"]][name] for name in QUESTIONS)
                for row in rows if row["urgency"])
 
 
-def write(rows: list[dict]) -> None:
-    with FILE.open("w", encoding="utf-8", newline="") as file:
+def write(path: Path, rows: list[dict]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
@@ -136,29 +137,35 @@ def show(row: dict, record: dict, place: int, total: int) -> None:
         print(f"\nYour labels so far: {row['type']}, {row['relevance']}, {row['urgency']}")
 
 
-def main() -> None:
-    rows, suggestions = read(), read_suggestions()
+def main(blind: bool = False) -> None:
+    file = BLIND_FILE if blind else FILE
+    rows = read(file)
+    suggestions = {row["signal"]: row for row in read(SUGGESTIONS)}
     print(scoring.GUIDE)
-    print("Read every signal before you agree. The model is tested with these labels, and the\n"
-          "suggestions can be wrong.")
+    if blind:
+        print("There are no suggestions here. Decide with the guide and your own judgement.\n"
+              "Keys: ? shows the guide again, b goes back to correct something, q stops.")
+    else:
+        print("Read every signal before you agree. The model is tested with these labels, and the\n"
+              "suggestions can be wrong.")
     place = first_open(rows)
     while place < len(rows):
         row = rows[place]
         record = scoring.load(row["signal"], row["version"])
         show(row, record, place, len(rows))
-        labels = check(record, suggestions[row["signal"]])
+        labels = label(record) if blind else check(record, suggestions[row["signal"]])
         if labels == "q":
             break
         if labels == "b":
             place = max(place - 1, 0)
             continue
         row.update(labels)
-        write(rows)
+        write(file, rows)
         place = first_open(rows)
     done = sum(bool(row["urgency"]) for row in rows)
-    print(f"\n{done} of {len(rows)} signals are checked and saved in {FILE.name}. "
-          f"You corrected {corrected(rows, suggestions)}.")
+    print(f"\n{done} of {len(rows)} signals are labelled and saved in {file.name}.",
+          "" if blind else f"You corrected {corrected(rows, suggestions)}.")
 
 
 if __name__ == "__main__":
-    main()
+    main(blind="blind" in sys.argv)

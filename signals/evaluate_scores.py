@@ -77,7 +77,7 @@ def differences(rows: list[dict], labels: list[dict]) -> str:
 
 
 def main() -> None:
-    rows = label.read()
+    rows = label.read(label.FILE)
     left = sum(not row["urgency"] for row in rows)
     if left:
         sys.exit(f"Check all signals first, with python -m signals.label. {left} are left.")

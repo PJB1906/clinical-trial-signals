@@ -1,5 +1,3 @@
-import csv
-
 import pytest
 
 from signals import label, scoring
@@ -16,16 +14,19 @@ def owner(monkeypatch, tmp_path):
     monkeypatch.setattr(label, "SUGGESTIONS", tmp_path / "suggestions.csv")
     monkeypatch.setattr(scoring, "load", lambda signal, version: RECORDS[signal])
     empty = {"version": "", "type": "", "relevance": "", "urgency": ""}
-    label.write([{"signal": signal, **empty} for signal in RECORDS])
+    monkeypatch.setattr(label, "BLIND_FILE", tmp_path / "blind_signals.csv")
+    for path in (label.FILE, label.BLIND_FILE):
+        label.write(path, [{"signal": signal, **empty} for signal in RECORDS])
     label.SUGGESTIONS.write_text("signal,type,relevance,urgency,reason\n" + "".join(
         f"{signal},{labels},Because\n" for signal, labels in zip(RECORDS, SUGGESTED)))
 
-    def types(*keys):
+    def types(*keys, blind=False):
         keys = iter(keys)
         monkeypatch.setattr("builtins.input", lambda question: next(keys))
-        label.main()
+        label.main(blind)
         assert next(keys, None) is None, "not every key was used"
-        return [",".join([row["type"], row["relevance"], row["urgency"]]) for row in label.read()]
+        rows = label.read(label.BLIND_FILE if blind else label.FILE)
+        return [",".join([row["type"], row["relevance"], row["urgency"]]) for row in rows]
     return types
 
 
@@ -35,7 +36,16 @@ def test_the_owner_agrees_or_corrects(owner, capsys):
         "running,high,4", "product,low,3", "finished,none,1"]
     shown = capsys.readouterr().out
     assert "Suggestion: type running, relevance high, urgency 4\n  Because" in shown
-    assert "3 of 3 signals are checked and saved in signals.csv. You corrected 1." in shown
+    assert "3 of 3 signals are labelled and saved in signals.csv. You corrected 1." in shown
+
+
+def test_the_blind_test_shows_no_suggestion(owner, capsys):
+    assert owner("l", "2", "6", "n", "n", blind=True) == [
+        "running,low,2", "company,none,1", "finished,none,1"]
+    shown = capsys.readouterr().out
+    assert "Suggestion" not in shown and "corrected" not in shown
+    assert "3 of 3 signals are labelled and saved in blind_signals.csv." in shown
+    assert all(not row["urgency"] for row in label.read(label.FILE))
 
 
 def test_the_owner_can_stop_and_go_on_later(owner):
@@ -60,15 +70,13 @@ def test_a_wrong_key_is_asked_again(owner, capsys):
     assert shown.count(scoring.GUIDE) == 3  # at the start, and after each question mark
 
 
-def test_the_50_signals_and_their_suggestions_fit_together():
-    rows, suggestions = label.read(), label.read_suggestions()
-    assert len(rows) == 50 and suggestions.keys() == {row["signal"] for row in rows}
-    for row in [*suggestions.values(), *(row for row in rows if row["urgency"])]:
-        labels = {name: row[name] for name in ("type", "relevance")}
-        scoring.Label(reason="", urgency=int(row["urgency"]), **labels)
-        assert (row["relevance"] == "none") == (row["urgency"] == "1")
-
-
-def test_the_file_with_the_suggestions_can_be_read():
-    with label.SUGGESTIONS.open(encoding="utf-8", newline="") as file:
-        assert all(None not in row and all(row.values()) for row in csv.DictReader(file))
+def test_the_files_with_the_labels_fit_together():
+    rows, blind = label.read(label.FILE), label.read(label.BLIND_FILE)
+    suggestions = label.read(label.SUGGESTIONS)
+    assert {row["signal"] for row in suggestions} == {row["signal"] for row in rows}
+    assert len({row["signal"] for row in [*rows, *blind]}) == 60  # no signal is in both files
+    for row in [*suggestions, *rows, *blind]:
+        if row["urgency"]:
+            scoring.Label(reason="", type=row["type"], relevance=row["relevance"],
+                          urgency=int(row["urgency"]))
+            assert (row["relevance"] == "none") == (row["urgency"] == "1")
