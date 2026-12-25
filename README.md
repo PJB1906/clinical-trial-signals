@@ -41,26 +41,25 @@ The answers come from `claude-haiku-5-5` and cost about $0.001 each. The search 
 
 ## Run it on your laptop
 
-You need Python 3.11 or newer and Docker.
+You need Python 3.11 or newer and Docker. These commands work in the Command Prompt and in PowerShell.
 
 ```powershell
 docker compose up -d
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python -m signals.flow
+.\.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env
+.\.venv\Scripts\python -m signals.flow
 ```
 
 The first run takes a few minutes. Asking questions also needs an
 [Anthropic API key](https://platform.claude.com/) with some credit. Write it in `.env` as
 `ANTHROPIC_API_KEY`.
 
-To run it every day, start `prefect server start` in one window. In a second one, run:
+To run it every day, start `.\.venv\Scripts\prefect server start` in one window. In a second one, run:
 
 ```powershell
-prefect config set PREFECT_API_URL=http://127.0.0.1:4200/api
-python -m signals.flow --serve
+.\.venv\Scripts\prefect config set PREFECT_API_URL=http://127.0.0.1:4200/api
+.\.venv\Scripts\python -m signals.flow --serve
 ```
 
 The dashboard is at http://127.0.0.1:4200.
@@ -69,7 +68,7 @@ The dashboard is at http://127.0.0.1:4200.
 
 ```powershell
 docker compose exec db createdb -U signals signals_test
-python -m pytest -q
+.\.venv\Scripts\python -m pytest -q
 ```
 
 [How it works](docs/HOW_IT_WORKS.md) explains each part in plain English.
