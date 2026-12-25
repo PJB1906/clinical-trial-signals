@@ -10,9 +10,9 @@ NEWS = "https://example.com/a"
 
 
 def filters(**values):
-    empty = dict(trials=True, press_releases=False, topic=None, trial_numbers=[], companies=[],
-                 phases=[], statuses=[], date_type=None, news_from_period=False,
-                 latest_news=False, date_from=None, date_to=None)
+    empty = dict(trials=True, press_releases=False, topic=None, medical_names=[],
+                 trial_numbers=[], companies=[], phases=[], statuses=[], date_type=None,
+                 news_from_period=False, latest_news=False, date_from=None, date_to=None)
     return search.Filters(**{**empty, **values})
 
 
@@ -32,9 +32,10 @@ def data(db, studies):
 
 @pytest.fixture(autouse=True)
 def meaning(monkeypatch):
-    """A stand-in for the embedding model that knows only two subjects."""
+    """A stand-in for the embedding model that knows only two subjects. The rest is a bad guess."""
     monkeypatch.setattr(models, "embed", lambda texts: [
-        ASTHMA if "asthma" in text else DEVICE for text in texts])
+        ASTHMA if "asthma" in text else DEVICE if "device" in text else [0.6, 0.8]
+        for text in texts])
 
 
 def found(question="A question", **values):
@@ -53,6 +54,12 @@ def test_a_long_text_is_cut_between_paragraphs_and_loses_nothing():
     assert all(len(chunk) <= search.CHUNK_SIZE + len("Title\n") for chunk in chunks)
     lines = [line for chunk in chunks for line in chunk.split("\n")[1:]]
     assert lines == [paragraph.strip() for paragraph in paragraphs]
+
+
+def test_the_diseases_of_a_trial_also_get_a_chunk_of_their_own():
+    assert search.chunks("Title", ["Asthma", "COPD"], "Summary") == [
+        "Conditions: Asthma, COPD", "Title\nConditions: Asthma, COPD\nSummary"]
+    assert search.chunks("News", [], "Text") == ["News\nText"]
 
 
 def test_a_text_without_a_body_is_still_searchable():
@@ -91,6 +98,18 @@ def test_trials_are_searched_by_topic_and_releases_by_the_whole_question(data):
     assert found(topic="a device") == ["NCT00000002", "NCT00000001"]
     news = dict(trials=False, press_releases=True, topic="a device")
     assert found("What about asthma?", **news) == ["asthma", "start"]
+
+
+def test_the_medical_name_finds_what_the_everyday_word_does_not(data):
+    assert found(topic="short of breath") == ["NCT00000002", "NCT00000001"]
+    assert found(topic="short of breath", medical_names=["asthma"])[0] == "NCT00000001"
+    assert found(topic="asthma", medical_names=["short of breath"])[0] == "NCT00000001"
+
+
+def test_a_trial_is_as_close_as_its_closest_chunk(data, db):
+    chunks = [("asthma", ASTHMA), ("something very different", [-1.0, 0.0])]
+    db.save_chunks("NCT00000001", chunks, config.EMBEDDING_MODEL)
+    assert found(topic="asthma") == ["NCT00000001", "NCT00000002"]
 
 
 def test_a_period_filters_news_only_if_the_question_is_about_that_news(data):

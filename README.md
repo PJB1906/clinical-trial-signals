@@ -30,11 +30,12 @@ Sources:
 
 If the data has no answer, the reply is "Not found in the stored data." and not a guess.
 
-**How good is it?** 14 of 15 test questions were answered completely right on 24 December 2026: all
-the right sources, no wrong ones, and the right facts. That was with a paid search model. With the
-free local one, 13 of the first 14 were right on 25 December, and the 15th is still to be asked. The
-same question was wrong both times. All 4 questions that the data cannot answer got "not found" both
-times. The [questions](evals/questions.toml) were written before the system gave its first answer.
+**How good is it?** 12 of 15 test questions were answered completely right on 25 December 2026: all
+the right sources, no wrong ones, and the right facts. The database held a month of trials (4,387).
+The day before, with only eight days of trials and a paid search model, it had been 14 of 15. Among
+so many trials the search lost some of the right ones. That is fixed, but the questions have not been
+asked again since. All 4 questions that the data cannot answer got "not found" every time. The
+[questions](evals/questions.toml) were written before the system gave its first answer.
 
 The answers come from `claude-haiku-5-5` and cost about $0.001 each. The search model is
 `BAAI/bge-small-en-v1.5`. Run the test again with `python -m signals.evaluate`, for about 2 cents.

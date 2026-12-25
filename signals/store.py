@@ -131,14 +131,13 @@ def save_release(release: dict, run_id: int) -> int:
         ).rowcount
 
 
-def all_texts() -> list[tuple[str, str, str]]:
-    """Every trial and press release as (id, title, text), for the search index."""
+def all_texts() -> list[tuple[str, str, list[str], str]]:
+    """Every trial and press release as (id, title, conditions, text), for the search index."""
     with connect() as conn:
         return conn.execute(
-            """SELECT nct_id, title, 'Conditions: ' || array_to_string(conditions, ', ')
-                                     || E'\n' || coalesce(summary, '') FROM trials
+            """SELECT nct_id, title, conditions, coalesce(summary, '') FROM trials
                UNION ALL
-               SELECT url, title, body FROM press_releases"""
+               SELECT url, title, '{}', body FROM press_releases"""
         ).fetchall()
 
 

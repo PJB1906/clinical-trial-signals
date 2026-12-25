@@ -8,8 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from signals import clinicaltrials, config, models, store
 
 CHUNK_SIZE = 1200  # characters. Most trials fit in one chunk, and a chunk has one or two topics.
-# How much the model gets to read. In a test with 20 diseases, the first 50 trials contained 98% of
-# the right ones. In a test with 14 facts from press releases, the first 30 parts contained all 14.
+# How much the model gets to read. In a test with 20 diseases and a month of trials, the first 50
+# contained 95% of the right ones that fit into 50 places. In a test with 27 facts from press
+# releases, the first 30 parts contained all of them.
 MAX_TRIALS = 50
 MAX_RELEASE_PARTS = 30
 
@@ -31,6 +32,16 @@ def split(title: str, body: str) -> list[str]:
     return [f"{title}\n{chunk}" for chunk in chunks] or [title]
 
 
+def chunks(title: str, conditions: list[str], body: str) -> list[str]:
+    """Everything that goes into the search index for one trial or press release."""
+    if not conditions:
+        return split(title, body)
+    diseases = f"Conditions: {', '.join(conditions)}"
+    # In the full text a disease can drown in other words, such as "Efficacy and Safety of PP405 in
+    # Adult Males". So the diseases also get a chunk of their own.
+    return [diseases, *split(title, f"{diseases}\n{body}")]
+
+
 class Filters(BaseModel):
     """What a question asks for. The topic is searched by meaning, everything else with SQL.
 
@@ -47,6 +58,10 @@ class Filters(BaseModel):
     topic: str | None = Field(description=(
         "The disease, medicine or subject in a few words, without companies, phases, status or "
         "dates. Null if the question names no subject."))
+    medical_names: list[str] = Field(description=(
+        "The topic in the words that trials use: its medical names and most common forms, at most "
+        "5. For heart attack: myocardial infarction, acute coronary syndrome. Empty if there is "
+        "no topic."))
     trial_numbers: list[str] = Field(description="Trial numbers in the question, like NCT01234567")
     companies: list[str] = Field(description=(
         "Companies in the question, each as the shortest name that is still clear, without Inc. "
@@ -120,8 +135,9 @@ def find(question: str, filters: Filters) -> tuple[list[dict], list[str]]:
     }
     # A trial is about one disease, so the topic finds it best. A press release has many small
     # facts, and only the whole question says which one is meant.
-    topic, whole_question = models.embed([filters.topic or question, question])
-    values.update(topic_vector=str(topic), question_vector=str(whole_question))
+    topics = [filters.topic or question, *filters.medical_names]
+    vectors = [str(vector) for vector in models.embed([question, *topics])]
+    values.update(question_vector=vectors[0], topic_vectors=vectors[1:])
     records, notes = [], []
     with store.connect() as conn:
         conn.row_factory = dict_row
@@ -152,10 +168,12 @@ def trial_query(filters: Filters) -> str:
     if not filters.topic:
         return f"""SELECT * FROM trials WHERE {trial_conditions(filters)}
                    ORDER BY last_updated DESC, nct_id"""
-    # A trial is as close to the topic as its closest chunk. <=> is the distance between meanings.
+    # <=> is the distance between two meanings. What counts for a trial is its closest chunk to any
+    # name of the topic, because people ask about hair loss and trials write alopecia.
     return f"""SELECT trials.* FROM trials
-               JOIN (SELECT source_id, min(embedding <=> %(topic_vector)s::vector) AS distance
-                     FROM chunks WHERE model = %(model)s GROUP BY source_id) AS index
+               JOIN (SELECT source_id, min(embedding <=> topic) AS distance
+                     FROM chunks, unnest(%(topic_vectors)s::vector[]) AS topic
+                     WHERE model = %(model)s GROUP BY source_id) AS index
                     ON source_id = nct_id
                WHERE {trial_conditions(filters)} ORDER BY distance"""
 

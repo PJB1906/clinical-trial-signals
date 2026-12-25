@@ -150,7 +150,8 @@ def test_only_new_and_changed_texts_are_embedded(db, studies, monkeypatch):
     db.save_trials(trials, db.start_run("test", date(2026, 12, 25)))
     total = flow.update_search_index.fn()
     assert (total["changed"], total["unchanged"]) == (1, 1)
-    assert embedded == [f"{trials[0]['title']}\nConditions: Asthma\nA new summary."]
+    assert embedded == ["Conditions: Asthma",
+                        f"{trials[0]['title']}\nConditions: Asthma\nA new summary."]
     assert db.stored_chunks(config.EMBEDDING_MODEL)["NCT00000001"] == embedded
 
 

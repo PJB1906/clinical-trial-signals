@@ -126,7 +126,8 @@ def update_search_index() -> dict:
     total = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
     try:
         stored = store.stored_chunks(config.EMBEDDING_MODEL)
-        texts = {id: search.split(title, body) for id, title, body in store.all_texts()}
+        texts = {id: search.chunks(title, conditions, body)
+                 for id, title, conditions, body in store.all_texts()}
         waiting = [id for id, chunks in texts.items() if chunks != stored.get(id)]
         total["unchanged"] = len(texts) - len(waiting)
         for start in range(0, len(waiting), TEXTS_AT_ONCE):

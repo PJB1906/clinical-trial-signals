@@ -90,7 +90,8 @@ Then a language model writes the answer from those records only.
 
 1. **Cut the texts into chunks.** A chunk holds whole paragraphs, up to about 1,200 characters, so no
    sentence is cut in two. Each chunk starts with the title, because a paragraph from the middle of
-   a text often does not say what the text is about.
+   a text often does not say what the text is about. The diseases of a trial also get a short chunk
+   of their own, because in the full text they can drown in other words.
 2. **Turn each chunk into an embedding.** That is a list of 384 numbers that stands for the meaning
    of the text. Texts with a similar meaning get similar numbers. So "hair loss" is close to
    "alopecia", although the two share no word. A small model on our own computer does this. It is
@@ -101,11 +102,13 @@ Then a language model writes the answer from those records only.
 ### When a question comes in
 
 1. **A model fills in a form.** It reads the question and writes down the phases, dates, companies,
-   status and topic. The form is the class `Filters`, and a reply in another shape is an error.
+   status and topic. It adds the medical names of the topic, because people ask about a "heart
+   attack" and trials write "myocardial infarction". The form is the class `Filters`, and a reply in
+   another shape is an error.
 2. **SQL applies the filters.** "Phase 3" and "December" are exact, so SQL gets them exactly right.
    A search by meaning would only get them roughly right.
-3. **Vector search sorts by meaning.** Trials are compared with the topic. Press releases are compared
-   with the whole question, because one release holds many small facts.
+3. **Vector search sorts by meaning.** Trials are compared with the topic and its medical names. Press
+   releases are compared with the whole question, because one release holds many small facts.
 4. **A model writes the answer.** It reads at most 50 trials and 30 parts of press releases, and it
    may use nothing else. This model and the one in step 1 are Claude Haiku.
 5. **Our code checks the answer.** The answer becomes "Not found in the stored data." if it has no
@@ -124,6 +127,14 @@ Each of these looked fine until it was compared with the data:
 - **It named a trial but did not list it as a source.** Now our code adds every trial it names.
 - **The answer was right for our data but not for the world.** We store 3 Phase 3 trials by Akeso,
   and ClinicalTrials.gov has 35. Every answer about trials now says since when our data goes back.
+- **It worked with eight days of trials, but not with a month.** The score fell from 14 to 12 of 15,
+  and the search was one reason. The model reads the 50 closest trials, and now four times as many
+  competed for these places. One right trial about hair loss was at place 79. One about wrinkles was
+  at place 1,038, because the small search model does not know that "glabellar lines" are wrinkles.
+  So the diseases got their own chunk, and the medical names are searched as well. In a test with 28
+  everyday topics such as "heart attack", 466 right trials fit into the 50 places. The search found
+  264 of them before and finds 435 now. For that test the medical names were written by hand and not
+  by the model.
 
 A search by exact words was tried as well. It did not find more, so it was left out.
 
@@ -131,7 +142,8 @@ A search by exact words was tried as well. It did not find more, so it was left 
 
 The first version used a paid model from OpenAI. The free models on OpenRouter did not work, allow
 only 50 requests a day, and may keep what they are sent. So small local models were measured on the
-same tests: 20 diseases with 232 matching trials, and 27 facts from press releases.
+same tests, with eight days of trials: 20 diseases with 232 matching trials, and 27 facts from press
+releases.
 
 | Search model | Right trials in the first 50 | Facts in the first 30 parts | Runs |
 |---|---|---|---|
@@ -140,7 +152,7 @@ same tests: 20 diseases with 232 matching trials, and 27 facts from press releas
 | `nomic-embed-text-v1.5-Q` | 228 of 232 | 27 of 27 | here, free, half as fast |
 
 The first local model finds almost exactly as much as the paid one, and it is the fastest and the
-simplest to use. For the 15 test questions it finds all the right sources.
+simplest to use.
 
 ### How good is it?
 
@@ -153,9 +165,10 @@ The model does not write the same answer every time, so the score can differ by 
 
 ### Limits
 
-- For a wide topic such as cancer, 50 trials are not all of them. The answer then says so.
+- For a wide topic, 50 trials are not all of them. Obesity alone has 165 in one month. The answer
+  then says so.
 - The answers need an Anthropic key with some credit. Collecting and searching do not.
-- The first run on a new database takes a few minutes longer, because the computer has to turn about
-  5,000 chunks into embeddings. After that only the new ones are left each day.
+- The first run on a new database takes a few minutes longer, because the computer has to turn more
+  than 9,000 chunks into embeddings. After that only the new ones are left each day.
 - With hundreds of thousands of chunks the search would need an index in pgvector. With a few
   thousand, comparing every chunk is fast enough, and it never misses one.
