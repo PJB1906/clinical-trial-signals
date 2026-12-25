@@ -26,19 +26,21 @@ Done when:
       (24 Dec 2026 UTC: 24 releases, then 0 new.)
 - [x] A saved HTML page is used as a test, and a layout change gives a clear error, not empty data.
 
-## Step 3: RAG with pgvector
+## Step 3: RAG with pgvector (done)
 
 Answer questions such as "Which companies started Phase 3 asthma trials this month?" from the
 stored data only.
 
-- Split text into chunks, create embeddings through OpenRouter and store them in pgvector.
+- Split text into chunks, create embeddings with a free model on our own computer and store them in
+  pgvector. (Changed on 25 Dec 2026. The first plan was OpenRouter.)
 - Dates, phases and sponsors are filters, so use SQL for them and vector search for meaning.
 - Every answer lists the trial numbers or URLs it used, and says so when the data has no answer.
 - Model names come from settings.
 
 Done when:
-- [ ] 15 written questions with known answers are checked, and the score is in the README.
-- [ ] A question the data cannot answer gets "not found" and not a guess.
+- [x] 15 written questions with known answers are checked, and the score is in the README.
+      (25 Dec 2026, on the laptop with a month of trials: 14 of 15.)
+- [x] A question the data cannot answer gets "not found" and not a guess.
 
 ## Step 4: LLM scoring with evaluation
 

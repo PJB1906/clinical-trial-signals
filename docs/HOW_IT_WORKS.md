@@ -2,9 +2,10 @@
 
 ## Step 1: Collecting trials
 
-1. **Decide where to start.** The first run looks back 7 days. After that, each run starts 2 days
-   before the API's *data date*: the day the API had last refreshed its data when our last
-   successful run read it. The overlap catches trials that were published late.
+1. **Decide where to start.** The first run looks back 31 days, so that questions about "this month"
+   are covered. After that, each run starts 2 days before the API's *data date*: the day the API had
+   last refreshed its data when our last successful run read it. The overlap catches trials that
+   were published late.
 2. **Ask the API for one page at a time.** Each reply holds up to 100 trials and a token for the
    next page. No token means it was the last page.
 3. **Retry temporary problems.** Timeouts, rate limits (429) and server errors are tried 3 more
@@ -77,3 +78,106 @@ the job is marked as failed if any source failed, because that is what sends the
   off for a few weeks, some can be missed. The log then warns that every release on the page is new.
 - A release is read once. If the company edits it later, we do not notice.
 - Pages that are built by JavaScript in the browser cannot be read this way.
+
+## Step 3: Answering questions
+
+    python -m signals.ask "Which Novo Nordisk trials for obesity are recruiting?"
+
+This is called RAG, retrieval-augmented generation. First we find the right records in our own data.
+Then a language model writes the answer from those records only.
+
+### Before anyone asks: the search index
+
+1. **Cut the texts into chunks.** A chunk holds whole paragraphs, up to about 1,200 characters, so no
+   sentence is cut in two. Each chunk starts with the title, because a paragraph from the middle of
+   a text often does not say what the text is about. The diseases of a trial also get a short chunk
+   of their own, because in the full text they can drown in other words.
+2. **Turn each chunk into an embedding.** That is a list of 384 numbers that stands for the meaning
+   of the text. Texts with a similar meaning get similar numbers. So "hair loss" is close to
+   "alopecia", although the two share no word. A small model on our own computer does this. It is
+   free, it has no daily limit, and the texts do not leave the computer.
+3. **Store them in pgvector**, an extension that lets PostgreSQL compare such lists. The daily job
+   does this only for new and changed texts.
+
+### When a question comes in
+
+1. **A model fills in a form.** It reads the question and writes down the phases, dates, companies,
+   status and topic. It adds the medical names of the topic, because people ask about a "heart
+   attack" and trials write "myocardial infarction". The form is the class `Filters`, and a reply in
+   another shape is an error.
+2. **SQL applies the filters.** "Phase 3" and "December" are exact, so SQL gets them exactly right.
+   A search by meaning would only get them roughly right.
+3. **Vector search sorts by meaning.** Trials are compared with the topic and its medical names. Press
+   releases are compared with the whole question, because one release holds many small facts.
+4. **A model writes the answer.** It reads at most 50 trials and 30 parts of press releases, and it
+   may use nothing else. This model and the one in step 1 are Claude Haiku.
+5. **Our code checks the answer.** The answer becomes "Not found in the stored data." if it has no
+   source, names a source that the model was never given, or contains an unknown trial number. We do
+   not trust the model to check itself.
+
+### What testing showed
+
+Each of these looked fine until it was compared with the data:
+
+- **It counted only what it saw.** Asked how many trials were new, it said 30, the number of records
+  it was given. The right answer was 101. Now the model and the reader are told how much was read.
+- **"The third quarter" was taken for a publication date.** The report about that quarter came out
+  later, so it was left out. The right part was found for 7 of 14 test questions, and now for all 14.
+  It was also found for 13 of 13 new questions that were not used to improve the search.
+- **It named a trial but did not list it as a source.** Now our code adds every trial it names.
+- **The answer was right for our data but not for the world.** We store 3 Phase 3 trials by Akeso,
+  and ClinicalTrials.gov has 35. Every answer about trials now says since when our data goes back.
+- **It worked with eight days of trials, but not with a month.** The score fell from 14 to 12 of 15,
+  and the search was one reason. The model reads the 50 closest trials, and now four times as many
+  competed for these places. One right trial about hair loss was at place 79. One about wrinkles was
+  at place 1,038, because the small search model does not know that "glabellar lines" are wrinkles.
+  So the diseases got their own chunk, and the medical names are searched as well. In a test with 28
+  everyday topics such as "heart attack", 466 right trials fit into the 50 places. The search found
+  264 of them before and finds 435 now. For that test the medical names were written by hand. When the
+  model wrote them itself, on the laptop, both lost trials were found and the score was 14 again.
+- **Two known answers were wrong too.** In the same test, a trial of a hair loss medicine was counted
+  as wrong, because its list of conditions says only "Healthy". And one food supplement against hot
+  flashes was required while another one was forbidden, although the question asks for a medicine.
+  Both were corrected, with the reason next to them. The real mistakes in that test still count.
+
+A search by exact words was tried as well. It did not find more, so it was left out.
+
+### Why the search model runs on our own computer
+
+The first version used a paid model from OpenAI. The free models on OpenRouter did not work, allow
+only 50 requests a day, and may keep what they are sent. So small local models were measured on the
+same tests, with eight days of trials: 20 diseases with 232 matching trials, and 27 facts from press
+releases.
+
+| Search model | Right trials in the first 50 | Facts in the first 30 parts | Runs |
+|---|---|---|---|
+| OpenAI `text-embedding-3-small` | 227 of 232 | 27 of 27 | at OpenAI, paid |
+| `BAAI/bge-small-en-v1.5` | 225 of 232 | 27 of 27 | here, free |
+| `nomic-embed-text-v1.5-Q` | 228 of 232 | 27 of 27 | here, free, half as fast |
+
+The first local model finds almost exactly as much as the paid one, and it is the fastest and the
+simplest to use.
+
+### How good is it?
+
+`python -m signals.evaluate` asks the 15 questions in `evals/questions.toml`. Each question has its own
+SQL query that finds the right sources, so new trials are included by themselves. An answer counts
+only if it lists all the right sources, no wrong ones, and the facts. The score is in the
+[README](../README.md).
+
+The model does not write the same answer every time, so the score can differ by a question or so. The
+best example is a trial by Bayer, which compares two forms of a hot flash medicine in healthy women.
+The search finds it, but in six runs the model mentioned it three times and left it out three times.
+
+These 15 questions are no longer a completely fair test, because the search was improved after looking
+at the mistakes. New questions may score lower.
+
+### Limits
+
+- For a wide topic, 50 trials are not all of them. Obesity alone has 165 in one month. The answer
+  then says so.
+- The answers need an Anthropic key with some credit. Collecting and searching do not.
+- The first run on a new database takes a few minutes longer, because the computer has to turn more
+  than 9,000 chunks into embeddings. After that only the new ones are left each day.
+- With hundreds of thousands of chunks the search would need an index in pgvector. With a few
+  thousand, comparing every chunk is fast enough, and it never misses one.

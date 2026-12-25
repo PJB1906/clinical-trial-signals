@@ -1,7 +1,9 @@
-"""The daily job: collect trials and press releases, with retries and a failure alert.
+"""The daily job: collect trials and press releases and update the search index.
 
 Run once:            python -m signals.flow
 Run every day:       python -m signals.flow --serve
+Read old trials again, for example after a new field was added:
+                     python -m signals.flow --since 2026-12-17
 """
 import argparse
 from datetime import date
@@ -11,9 +13,11 @@ import requests
 from prefect import flow, get_run_logger, task
 from prefect.schedules import Cron
 
-from signals import clinicaltrials, config, press_releases, store
+from signals import clinicaltrials, config, models, press_releases, search, store
 
-SOURCE = "clinicaltrials.gov"
+SOURCE = clinicaltrials.SOURCE
+INDEX = "search index"
+TEXTS_AT_ONCE = 50  # saved after each group, so a stopped run does not start from zero
 
 
 def worth_retrying(task, task_run, state) -> bool:
@@ -47,10 +51,15 @@ def download(url: str) -> bytes:
     return press_releases.download(url)
 
 
+@task
+def embed(texts: list[str]) -> list[list[float]]:
+    return models.embed(texts)
+
+
 @flow(name="collect-trials")
-def collect_trials() -> dict:
+def collect_trials(since: date | None = None) -> dict:
     logger = get_run_logger()
-    since = store.next_start_date(SOURCE, date.today())
+    since = since or store.next_start_date(SOURCE, date.today())
     run_id = store.start_run(SOURCE, since)
     logger.info("Collecting trials updated since %s", since)
 
@@ -109,6 +118,34 @@ def collect_press_releases(site_name: str) -> dict:
     return total
 
 
+@flow(name="update-search-index")
+def update_search_index() -> dict:
+    """Store the chunks and embeddings of new and changed texts. The others are left alone."""
+    logger = get_run_logger()
+    run_id = store.start_run(INDEX, since=None)
+    total = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
+    try:
+        stored = store.stored_chunks(config.EMBEDDING_MODEL)
+        texts = {id: search.chunks(title, conditions, body)
+                 for id, title, conditions, body in store.all_texts()}
+        waiting = [id for id, chunks in texts.items() if chunks != stored.get(id)]
+        total["unchanged"] = len(texts) - len(waiting)
+        for start in range(0, len(waiting), TEXTS_AT_ONCE):
+            batch = waiting[start : start + TEXTS_AT_ONCE]
+            chunks = [chunk for id in batch for chunk in texts[id]]
+            vectors = dict(zip(chunks, embed(chunks)))
+            for id in batch:
+                with_vectors = [(chunk, vectors[chunk]) for chunk in texts[id]]
+                store.save_chunks(id, with_vectors, config.EMBEDDING_MODEL)
+                total["changed" if id in stored else "new"] += 1
+    except Exception as error:
+        store.finish_run(run_id, total, error=str(error)[:500])
+        raise
+    store.finish_run(run_id, total)
+    logger.info("Done: %s", total)
+    return total
+
+
 def send_alert(flow, flow_run, state) -> None:
     """Prefect calls this when the daily job has failed."""
     if config.ALERT_WEBHOOK_URL:
@@ -117,13 +154,14 @@ def send_alert(flow, flow_run, state) -> None:
 
 
 @flow(name="daily-collection", on_failure=[send_alert])
-def collect_all() -> None:
+def collect_all(since: date | None = None) -> None:
     """Every source, one after the other. One that fails does not stop the others."""
     store.create_tables()
     # return_state gives back the outcome of a failed source instead of raising its error here.
-    outcomes = {SOURCE: collect_trials(return_state=True)}
+    outcomes = {SOURCE: collect_trials(since, return_state=True)}
     for site_name in press_releases.SITES:
         outcomes[site_name] = collect_press_releases(site_name, return_state=True)
+    outcomes[INDEX] = update_search_index(return_state=True)
 
     problems = [
         f"{source}: {state.result(raise_on_failure=False)}"
@@ -137,7 +175,9 @@ def collect_all() -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--serve", action="store_true", help="keep running, once a day")
-    if parser.parse_args().serve:
+    parser.add_argument("--since", type=date.fromisoformat, help="read trials again from this date")
+    arguments = parser.parse_args()
+    if arguments.serve:
         collect_all.serve(name="daily", schedule=Cron("30 6 * * *", timezone="Asia/Kolkata"))
     else:
-        collect_all()
+        collect_all(arguments.since)

@@ -2,35 +2,67 @@
 
 Collects new and updated company-sponsored trials from
 [ClinicalTrials.gov](https://clinicaltrials.gov/data-api/api) and press releases from company news
-pages every day, and stores them in PostgreSQL. Trials keep their full history. Question answering
-(RAG) and scoring are planned: see [the plan](docs/PLAN.md).
+pages every day, and stores them in PostgreSQL. Trials keep their full history. Questions are answered
+from the stored data only, with the sources listed. Scoring is planned: see [the plan](docs/PLAN.md).
 
-**Status:** steps 1 and 2 of 6 are done.
+**Status:** steps 1 to 3 of 6 are done.
 
 | Part | Tool |
 |---|---|
 | Collection | Python, requests, BeautifulSoup |
 | Schedule, retries, alerts | Prefect |
 | Storage and history | PostgreSQL |
+| Search by meaning | pgvector and a small model on your own computer |
+| Answers | Claude Haiku through Anthropic's API, Pydantic |
+
+## Ask a question
+
+```
+> python -m signals.ask "Which Novo Nordisk trials for obesity are recruiting?"
+
+Two Novo Nordisk obesity trials are recruiting, among trials updated since 2026-12-17: NCT07253285
+(CagriSema and cagrilintide in children and adolescents with excess body weight) and NCT07607587 ...
+
+Sources:
+  https://clinicaltrials.gov/study/NCT07253285
+  https://clinicaltrials.gov/study/NCT07607587
+```
+
+If the data has no answer, the reply is "Not found in the stored data." and not a guess.
+
+**How good is it?** 14 of 15 test questions were answered completely right on 25 December 2026, with a
+month of trials (4,387): all the right sources, no wrong ones, and the right facts. All 4 questions
+that the data cannot answer got "not found". The one mistake was a missing company, Bayer. The search
+had found its trial, but the model left it out.
+
+The [questions](evals/questions.toml) were written before the system gave its first answer. The first
+test with a month of trials scored only 12. After that the search was improved, and two known answers
+were corrected, for reasons given in the file. So new questions may score lower than these 15.
+
+The answers come from `claude-haiku-5-5` and cost about $0.001 each. The search model is
+`BAAI/bge-small-en-v1.5`. Run the test again with `python -m signals.evaluate`, for about 2 cents.
 
 ## Run it on your laptop
 
-You need Python 3.11 or newer and Docker.
+You need Python 3.11 or newer and Docker. These commands work in the Command Prompt and in PowerShell.
 
 ```powershell
 docker compose up -d
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python -m signals.flow
+.\.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env
+.\.venv\Scripts\python -m signals.flow
 ```
 
-To run it every day, start `prefect server start` in one window. In a second one, run:
+The first run takes a few minutes. Asking questions also needs an
+[Anthropic API key](https://platform.claude.com/) with some credit. Write it in `.env` as
+`ANTHROPIC_API_KEY`.
+
+To run it every day, start `.\.venv\Scripts\prefect server start` in one window. In a second one, run:
 
 ```powershell
-prefect config set PREFECT_API_URL=http://127.0.0.1:4200/api
-python -m signals.flow --serve
+.\.venv\Scripts\prefect config set PREFECT_API_URL=http://127.0.0.1:4200/api
+.\.venv\Scripts\python -m signals.flow --serve
 ```
 
 The dashboard is at http://127.0.0.1:4200.
@@ -39,7 +71,7 @@ The dashboard is at http://127.0.0.1:4200.
 
 ```powershell
 docker compose exec db createdb -U signals signals_test
-python -m pytest -q
+.\.venv\Scripts\python -m pytest -q
 ```
 
 [How it works](docs/HOW_IT_WORKS.md) explains each part in plain English.

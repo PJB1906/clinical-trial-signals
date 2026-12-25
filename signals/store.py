@@ -37,6 +37,14 @@ def next_start_date(source: str, today: date) -> date:
     return row[0] - timedelta(days=config.OVERLAP_DAYS)
 
 
+def first_day(source: str) -> date | None:
+    """How far our data goes back. A trial that was not updated since then is missing."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT min(since) FROM runs WHERE source = %s AND status = 'success'", (source,)
+        ).fetchone()[0]
+
+
 def start_run(source: str, since: date | None) -> int:
     with connect() as conn:
         return conn.execute(
@@ -76,15 +84,17 @@ def _save_one(conn: psycopg.Connection, trial: dict, run_id: int) -> str:
     # fingerprint is different. xmax = 0 is how PostgreSQL shows the row was just inserted.
     saved = conn.execute(
         """INSERT INTO trials (nct_id, title, sponsor, sponsor_class, status, phases, conditions,
-                               summary, first_posted, last_updated, content_hash)
+                               summary, start_date, start_date_type, first_posted, last_updated,
+                               content_hash)
            VALUES (%(nct_id)s, %(title)s, %(sponsor)s, %(sponsor_class)s, %(status)s, %(phases)s,
-                   %(conditions)s, %(summary)s, %(first_posted)s, %(last_updated)s,
-                   %(content_hash)s)
+                   %(conditions)s, %(summary)s, %(start_date)s, %(start_date_type)s,
+                   %(first_posted)s, %(last_updated)s, %(content_hash)s)
            ON CONFLICT (nct_id) DO UPDATE SET
                title = EXCLUDED.title, sponsor = EXCLUDED.sponsor,
                sponsor_class = EXCLUDED.sponsor_class, status = EXCLUDED.status,
                phases = EXCLUDED.phases, conditions = EXCLUDED.conditions,
-               summary = EXCLUDED.summary, first_posted = EXCLUDED.first_posted,
+               summary = EXCLUDED.summary, start_date = EXCLUDED.start_date,
+               start_date_type = EXCLUDED.start_date_type, first_posted = EXCLUDED.first_posted,
                last_updated = EXCLUDED.last_updated, content_hash = EXCLUDED.content_hash,
                changed_at = now()
            WHERE trials.content_hash <> EXCLUDED.content_hash
@@ -119,3 +129,37 @@ def save_release(release: dict, run_id: int) -> int:
                ON CONFLICT (url) DO NOTHING""",
             {**release, "run_id": run_id},
         ).rowcount
+
+
+def all_texts() -> list[tuple[str, str, list[str], str]]:
+    """Every trial and press release as (id, title, conditions, text), for the search index."""
+    with connect() as conn:
+        return conn.execute(
+            """SELECT nct_id, title, conditions, coalesce(summary, '') FROM trials
+               UNION ALL
+               SELECT url, title, '{}', body FROM press_releases"""
+        ).fetchall()
+
+
+def stored_chunks(model: str) -> dict[str, list[str]]:
+    """The chunks that are already in the index, for each text."""
+    with connect() as conn:
+        rows = conn.execute(
+            """SELECT source_id, array_agg(text ORDER BY position) FROM chunks
+               WHERE model = %s GROUP BY source_id""",
+            (model,),
+        )
+        return dict(rows.fetchall())
+
+
+def save_chunks(source_id: str, chunks: list[tuple[str, list[float]]], model: str) -> None:
+    """Replace the chunks of one text. All at once, so a text is never half in the index."""
+    with connect() as conn:
+        # Delete first: a text that became shorter has fewer chunks than before.
+        conn.execute("DELETE FROM chunks WHERE source_id = %s", (source_id,))
+        for position, (text, vector) in enumerate(chunks):
+            conn.execute(
+                """INSERT INTO chunks (source_id, position, text, model, embedding)
+                   VALUES (%s, %s, %s, %s, %s::vector)""",
+                (source_id, position, text, model, str(vector)),
+            )

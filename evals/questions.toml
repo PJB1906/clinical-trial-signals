@@ -1,0 +1,109 @@
+# 15 questions with known answers, written before the system gave its first answer.
+#
+# Two known answers were corrected on 25 Dec 2026, after the first test with a month of trials. That
+# test had scored 12 of 15. The reasons are written next to the two questions, marked "Corrected".
+#
+# right_sources  SQL that finds the sources a right answer must list. No rows, or no SQL at all,
+#                means the right answer is "not found". SQL includes new trials by itself.
+# also_fine      SQL for sources that may be listed too. They repeat the same fact, or one can argue
+#                about them.
+# must_say       Patterns the answer must contain. {count} is the number of right sources.
+
+# --- Filters: phase, date, sponsor and status ---
+
+[[questions]]
+question = "Which companies started Phase 3 breast cancer trials in December 2026?"
+right_sources = """
+SELECT nct_id FROM trials WHERE 'PHASE3' = ANY(phases) AND conditions::text ~* 'breast'
+AND start_date_type = 'ACTUAL' AND start_date BETWEEN '2026-12-01' AND '2026-12-31'"""
+must_say = ["Innovent"]
+
+[[questions]]
+question = "Which Novo Nordisk trials for obesity are recruiting?"
+right_sources = """
+SELECT nct_id FROM trials WHERE sponsor ILIKE '%novo nordisk%' AND status = 'RECRUITING'
+AND conditions::text ~* 'obesity'"""
+
+[[questions]]
+question = "Which Phase 3 trials, including Phase 2/3, are planned to start in January 2027?"
+right_sources = """
+SELECT nct_id FROM trials WHERE 'PHASE3' = ANY(phases)
+AND start_date_type = 'ESTIMATED' AND start_date BETWEEN '2027-01-01' AND '2027-01-31'"""
+
+[[questions]]
+question = "How many Phase 3 trials does Akeso have?"
+right_sources = "SELECT nct_id FROM trials WHERE sponsor ILIKE '%akeso%' AND 'PHASE3' = ANY(phases)"
+must_say = ["\\b{count}\\b"]
+
+# --- Meaning: the question uses everyday words, the trials use medical ones ---
+
+[[questions]]
+question = "Which companies are testing a treatment for hair loss?"
+right_sources = "SELECT nct_id FROM trials WHERE conditions::text ~* 'alopecia'"
+# Corrected: a title about hair loss is fine too. NCT07976306 tests a hair loss medicine, but its
+# list of conditions says only "Healthy", so it was counted as wrong.
+also_fine = """
+SELECT nct_id FROM trials WHERE conditions::text ~* 'hair' OR title ~* 'hair loss'"""
+must_say = ["Olix", "Innovent", "Pelage", "TWi"]
+
+[[questions]]
+question = "Which companies are testing a medicine against hot flashes in women?"
+# Corrected: the question asks for a medicine, so a food supplement is fine but not required. Before,
+# one supplement was required (NCT07986628) and another one was counted as wrong (NCT07969988).
+right_sources = """
+SELECT nct_id FROM trials WHERE conditions::text ~* 'hot flash|vasomotor'
+AND concat(title, ' ', summary) !~* 'supplement'"""
+also_fine = """
+SELECT nct_id FROM trials WHERE concat(title, ' ', summary, ' ', conditions) ~* 'hot flash|vasomotor'
+AND concat(title, ' ', summary) ~* 'supplement'"""
+must_say = ["Astellas", "Bayer"]
+
+[[questions]]
+question = "Which companies are testing injections or implants that smooth facial wrinkles?"
+right_sources = "SELECT nct_id FROM trials WHERE conditions::text ~* 'glabellar|nasolabial'"
+must_say = ["SciVision", "Rayee"]
+
+# --- Facts from press releases ---
+
+[[questions]]
+question = "What is ODM-112 and how far is its development?"
+right_sources = "SELECT url FROM press_releases WHERE title ~ 'ODM-112'"
+also_fine = "SELECT url FROM press_releases WHERE body ~ 'ODM-112'"
+must_say = ["Phase 1", "inflammat"]
+
+[[questions]]
+question = "What was the half-life of exidavnemab in the Phase 2a study?"
+right_sources = "SELECT url FROM press_releases WHERE title ~ 'Exidavnemab Phase 2a study'"
+must_say = ["32 days"]
+
+[[questions]]
+question = "Did Orion raise or lower its financial outlook for 2026?"
+right_sources = "SELECT url FROM press_releases WHERE title ~ 'upgrades full-year outlook for 2026'"
+also_fine = "SELECT url FROM press_releases WHERE company ~ 'Orion' AND body ~* 'outlook'"
+must_say = ["raise|upgrade|increase"]
+
+[[questions]]
+question = "Why did the collaboration between BioArctic and Novartis end?"
+right_sources = "SELECT url FROM press_releases WHERE body ~ 'Novartis informed BioArctic'"
+must_say = ["discontinu"]
+
+# --- Not in the data: the only right answer is "not found" ---
+
+# The example from the plan. In December 2026 no Phase 3 asthma trial had started.
+[[questions]]
+question = "Which companies started Phase 3 asthma trials this month?"
+right_sources = """
+SELECT nct_id FROM trials WHERE 'PHASE3' = ANY(phases) AND conditions::text ~* 'asthma'
+AND start_date_type = 'ACTUAL' AND date_trunc('month', start_date) = date_trunc('month', current_date)"""
+
+# The trial is stored, but the number of patients is not.
+[[questions]]
+question = "How many patients will take part in trial NCT07918846?"
+
+# A model may know this price from its training. The stored data does not contain it.
+[[questions]]
+question = "What does Leqembi cost per year in the United States?"
+
+# We have trials by Novartis and a release that mentions Novartis, but no release by Novartis.
+[[questions]]
+question = "What did Novartis announce in its latest press release?"

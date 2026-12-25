@@ -18,8 +18,12 @@ change, so check them again before adding a site or if a site complains.
   a browser.
 - At least 2 seconds between requests, and each release is downloaded only once.
 - `robots.txt` is read again on every run. If it stops allowing us, that site is not collected.
-- The full text stays in our own database. Answers and reports name the company and link to the
-  release. Do not publish the texts, and do not put copies of the pages in this repository.
+- The full text is stored only in our own database. Answers and reports name the company and link to
+  the release. Do not publish the texts, and do not put copies of the pages in this repository.
+- The search runs on our own computer. To write an answer, the parts that fit the question are sent
+  to Claude through Anthropic's API. Anthropic
+  [may not train on them](https://www.anthropic.com/legal/commercial-terms) and
+  [deletes them within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
 - Releases name press contacts and their phone numbers. They are there for journalists. Never turn
   them into sales contacts.
 - Ask both companies first if this becomes a commercial product. Read Orion's terms again before

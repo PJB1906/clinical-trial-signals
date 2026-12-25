@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from prefect.states import Completed, Failed
 
-from signals import flow, press_releases
+from signals import clinicaltrials, config, flow, press_releases
 
 NEWS = press_releases.SITES["bioarctic.com"].news_page
 RESULTS, REPORT = f"{NEWS}2026/made-up-results/", f"{NEWS}2026/made-up-report/"
@@ -48,6 +48,15 @@ def test_days_the_api_has_not_published_yet_are_not_skipped(db, studies, monkeyp
     flow.collect_trials.fn()
     # The API had nothing after the 10th, so the next run must still cover the 11th.
     assert db.next_start_date(flow.SOURCE, date(2026, 12, 25)) == date(2026, 12, 8)
+
+
+def test_older_trials_can_be_read_again_from_a_chosen_date(db, studies, monkeypatch):
+    asked = []
+    monkeypatch.setattr(flow, "fetch_data_date", lambda: date(2026, 12, 10))
+    monkeypatch.setattr(flow, "fetch_page", lambda since, token: asked.append(since) or {})
+    monkeypatch.setattr(flow, "save_page", flow.save_page.fn)
+    flow.collect_trials.fn(since=date(2026, 11, 1))
+    assert asked == [date(2026, 11, 1)]
 
 
 def test_a_second_run_adds_and_downloads_nothing_again(db, fake_site):
@@ -114,8 +123,44 @@ def test_one_broken_source_does_not_stop_the_others(db, monkeypatch):
             return Failed(data=press_releases.LayoutChanged("Found no releases"))
         return Completed()
 
-    monkeypatch.setattr(flow, "collect_trials", lambda return_state: Completed())
+    monkeypatch.setattr(flow, "collect_trials", lambda since, return_state: Completed())
     monkeypatch.setattr(flow, "collect_press_releases", fake_news)
+    monkeypatch.setattr(flow, "update_search_index", lambda return_state: Completed())
     with pytest.raises(RuntimeError, match="^orionpharma.com: Found no releases$"):
         flow.collect_all.fn()
     assert ran == ["orionpharma.com", "bioarctic.com"]
+
+
+def test_only_new_and_changed_texts_are_embedded(db, studies, monkeypatch):
+    embedded = []
+
+    def fake_embed(texts):
+        embedded.extend(texts)
+        return [[1.0, 0.0]] * len(texts)
+
+    monkeypatch.setattr(flow, "embed", fake_embed)
+    trials = [clinicaltrials.parse_study(study) for study in studies[:2]]
+    db.save_trials(trials, db.start_run("test", date(2026, 12, 25)))
+
+    assert flow.update_search_index.fn()["new"] == 2
+    embedded.clear()
+    assert flow.update_search_index.fn()["unchanged"] == 2 and embedded == []
+
+    trials[0].update(summary="A new summary.", content_hash="another")
+    db.save_trials(trials, db.start_run("test", date(2026, 12, 25)))
+    total = flow.update_search_index.fn()
+    assert (total["changed"], total["unchanged"]) == (1, 1)
+    assert embedded == ["Conditions: Asthma",
+                        f"{trials[0]['title']}\nConditions: Asthma\nA new summary."]
+    assert db.stored_chunks(config.EMBEDDING_MODEL)["NCT00000001"] == embedded
+
+
+def test_another_embedding_model_means_a_new_index(db, studies, monkeypatch):
+    monkeypatch.setattr(flow, "embed", lambda texts: [[1.0, 0.0]] * len(texts))
+    run = db.start_run("test", date(2026, 12, 25))
+    db.save_trials([clinicaltrials.parse_study(studies[0])], run)
+    flow.update_search_index.fn()
+    monkeypatch.setattr(config, "EMBEDDING_MODEL", "another/model")
+    assert flow.update_search_index.fn()["new"] == 1
+    with db.connect() as conn:
+        assert conn.execute("SELECT DISTINCT model FROM chunks").fetchall() == [("another/model",)]

@@ -33,14 +33,28 @@ def test_a_change_updates_the_trial_and_keeps_the_old_version(db, studies):
     assert (status, versions) == ("COMPLETED", 2)
 
 
-def test_first_run_looks_back_a_week(db):
-    assert db.next_start_date("test", TODAY) == date(2026, 12, 18)
+def test_the_start_date_is_stored(db, studies):
+    db.save_trials(parse(studies), db.start_run("test", TODAY))
+    with db.connect() as conn:
+        rows = conn.execute("SELECT start_date, start_date_type FROM trials ORDER BY nct_id")
+        assert rows.fetchall() == [(date(2026, 12, 3), "ACTUAL"), (date(2027, 1, 1), "ESTIMATED")]
+
+
+def test_first_run_looks_back_a_month(db):
+    assert db.next_start_date("test", TODAY) == date(2026, 11, 24)
+
+
+def test_the_data_goes_back_to_the_first_successful_run(db):
+    for since, error in ((date(2026, 11, 1), "API was down"), (date(2026, 12, 1), None),
+                         (date(2026, 12, 20), None)):
+        db.finish_run(db.start_run("test", since), NOTHING, error=error)
+    assert db.first_day("test") == date(2026, 12, 1)
 
 
 def test_a_failed_run_does_not_move_the_start_date(db):
     run = db.start_run("test", TODAY)
     db.finish_run(run, NOTHING, data_date=TODAY, error="API was down")
-    assert db.next_start_date("test", TODAY) == date(2026, 12, 18)
+    assert db.next_start_date("test", TODAY) == date(2026, 11, 24)
 
 
 def test_the_next_run_starts_from_the_data_date_not_the_run_date(db):
