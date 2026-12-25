@@ -56,7 +56,7 @@ Done when:
 - [x] Accuracy against those labels is reported per class for at least two prompts or models.
       (25 Dec 2026: relevance 35 of 50 with a short prompt, 48 of 50 with the guide.)
 
-## Step 5: Send to a CRM
+## Step 5: Send to a CRM (done)
 
 Push the top signals to a free HubSpot test account, without creating duplicate records.
 
@@ -64,8 +64,9 @@ Push the top signals to a free HubSpot test account, without creating duplicate 
 - HubSpot replaced private apps with service keys in autumn 2026, so we use a service key.
 
 Done when:
-- [ ] The best signals are in a real HubSpot account.
-- [ ] Sending them a second time creates no new record.
+- [x] The best signals are in a real HubSpot account.
+      (25 Dec 2026: 20 companies, in a developer test account.)
+- [x] Sending them a second time creates no new record. (0 created, 20 updated.)
 
 ## Step 6: Run without a laptop
 

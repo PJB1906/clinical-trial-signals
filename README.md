@@ -6,7 +6,7 @@ pages every day, and stores them in PostgreSQL. Trials keep their full history. 
 from the stored data only, with the sources listed. New signals are scored for a sales team that sells
 help with running clinical trials. What comes next is in [the plan](docs/PLAN.md).
 
-**Status:** steps 1 to 4 of 6 are done.
+**Status:** steps 1 to 5 of 6 are done.
 
 | Part | Tool |
 |---|---|
@@ -64,12 +64,14 @@ in the explanation. Run the test again with `python -m signals.evaluate_scores`.
 ## Send the best signals to HubSpot
 
 ```
-python -m signals.crm          shows the companies that are worth a call this month
+python -m signals.crm          shows the companies that are worth a call this week
 python -m signals.crm send     creates or updates them in HubSpot
 ```
 
 With a `HUBSPOT_SERVICE_KEY` in `.env` the daily job sends them by itself. Each company is one record,
-however often it is sent.
+however often it is sent. Tested in a HubSpot developer test account: the first `send` created 20
+companies, and the second created none. The sending inside the daily job was only tested with a
+stand-in for HubSpot.
 
 ## Run it on your laptop
 

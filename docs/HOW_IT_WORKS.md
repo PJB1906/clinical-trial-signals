@@ -266,6 +266,16 @@ not matter whether it runs once or twice is called idempotent.
 
 That is also why a failed request can simply be tried again.
 
+### How it was tested
+
+The tests use a stand-in for HubSpot. On 25 December 2026 it was also run against HubSpot itself,
+from the laptop, with a service key that may only read and write companies and their fields. The
+first `send` created 20 companies. The second created none and updated the same 20.
+
+This was done in a developer test account and not in the main account, so that companies from a test
+are not mixed with real customers. The daily job's own step for HubSpot has only been run with the
+stand-in. It uses the same `send` function.
+
 ### Limits
 
 - Two different names of one company, such as "Astellas Pharma Inc" and "Astellas Pharma Global
