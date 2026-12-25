@@ -7,10 +7,10 @@ import sys
 from dataclasses import dataclass, field
 from datetime import date
 
-import requests
+import anthropic
 from pydantic import BaseModel, ConfigDict, Field
 
-from signals import openrouter, search
+from signals import models, search
 
 NOT_FOUND = "Not found in the stored data."
 
@@ -52,7 +52,7 @@ class Answer:
 
 def answer(question: str, today: date | None = None) -> Answer:
     today = today or date.today()
-    filters = openrouter.ask(QUESTION_RULES.format(today=today), question, search.Filters)
+    filters = models.ask(QUESTION_RULES.format(today=today), question, search.Filters)
     records, notes = search.find(question, filters)
     if not records:
         return Answer(NOT_FOUND)
@@ -61,7 +61,7 @@ def answer(question: str, today: date | None = None) -> Answer:
     message = list(notes)
     message += [f"[{number}]\n{describe(record)}" for number, record in enumerate(records, 1)]
     message += [f"Question: {question}"]
-    reply = openrouter.ask(ANSWER_RULES.format(today=today), "\n\n".join(message), Reply)
+    reply = models.ask(ANSWER_RULES.format(today=today), "\n\n".join(message), Reply)
     if not is_supported(reply, records):
         return Answer(NOT_FOUND, notes=notes)
     # The model sometimes names a trial in the text and forgets it in the list of sources.
@@ -108,8 +108,8 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     try:
         result = answer(" ".join(sys.argv[1:]))
-    except requests.HTTPError as error:
-        sys.exit(str(error))  # for example: no credit left
+    except (anthropic.AnthropicError, ValueError) as error:
+        sys.exit(str(error))  # for example: a missing key, or no credit left
     print(result.text)
     if result.sources:
         print("\nSources:")

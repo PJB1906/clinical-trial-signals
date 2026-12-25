@@ -91,11 +91,12 @@ Then a language model writes the answer from those records only.
 1. **Cut the texts into chunks.** A chunk holds whole paragraphs, up to about 1,200 characters, so no
    sentence is cut in two. Each chunk starts with the title, because a paragraph from the middle of
    a text often does not say what the text is about.
-2. **Turn each chunk into an embedding.** That is a list of 1,536 numbers that stands for the meaning
+2. **Turn each chunk into an embedding.** That is a list of 384 numbers that stands for the meaning
    of the text. Texts with a similar meaning get similar numbers. So "hair loss" is close to
-   "alopecia", although the two share no word.
+   "alopecia", although the two share no word. A small model on our own computer does this. It is
+   free, it has no daily limit, and the texts do not leave the computer.
 3. **Store them in pgvector**, an extension that lets PostgreSQL compare such lists. The daily job
-   does this only for new and changed texts, so unchanged ones cost nothing.
+   does this only for new and changed texts.
 
 ### When a question comes in
 
@@ -106,7 +107,7 @@ Then a language model writes the answer from those records only.
 3. **Vector search sorts by meaning.** Trials are compared with the topic. Press releases are compared
    with the whole question, because one release holds many small facts.
 4. **A model writes the answer.** It reads at most 50 trials and 30 parts of press releases, and it
-   may use nothing else.
+   may use nothing else. This model and the one in step 1 are Claude Haiku.
 5. **Our code checks the answer.** The answer becomes "Not found in the stored data." if it has no
    source, names a source that the model was never given, or contains an unknown trial number. We do
    not trust the model to check itself.
@@ -126,6 +127,21 @@ Each of these looked fine until it was compared with the data:
 
 A search by exact words was tried as well. It did not find more, so it was left out.
 
+### Why the search model runs on our own computer
+
+The first version used a paid model from OpenAI. The free models on OpenRouter did not work, allow
+only 50 requests a day, and may keep what they are sent. So small local models were measured on the
+same tests: 20 diseases with 232 matching trials, and 27 facts from press releases.
+
+| Search model | Right trials in the first 50 | Facts in the first 30 parts | Runs |
+|---|---|---|---|
+| OpenAI `text-embedding-3-small` | 227 of 232 | 27 of 27 | at OpenAI, paid |
+| `BAAI/bge-small-en-v1.5` | 225 of 232 | 27 of 27 | here, free |
+| `nomic-embed-text-v1.5-Q` | 228 of 232 | 27 of 27 | here, free, half as fast |
+
+The first local model finds almost exactly as much as the paid one, and it is the fastest and the
+simplest to use. For the 15 test questions it finds all the right sources.
+
 ### How good is it?
 
 `python -m signals.evaluate` asks the 15 questions in `evals/questions.toml`. Each question has its own
@@ -138,7 +154,8 @@ The model does not write the same answer every time, so the score can differ by 
 ### Limits
 
 - For a wide topic such as cancer, 50 trials are not all of them. The answer then says so.
-- The first run on a new database needs an OpenRouter key with some credit. Without it the trials and
-  press releases are still collected, but the search index fails and the job sends an alert.
+- The answers need an Anthropic key with some credit. Collecting and searching do not.
+- The first run on a new database takes a few minutes longer, because the computer has to turn about
+  5,000 chunks into embeddings. After that only the new ones are left each day.
 - With hundreds of thousands of chunks the search would need an index in pgvector. With a few
   thousand, comparing every chunk is fast enough, and it never misses one.

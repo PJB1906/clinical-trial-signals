@@ -12,7 +12,8 @@ from the stored data only, with the sources listed. Scoring is planned: see [the
 | Collection | Python, requests, BeautifulSoup |
 | Schedule, retries, alerts | Prefect |
 | Storage and history | PostgreSQL |
-| Question answering (RAG) | pgvector, OpenRouter, Pydantic |
+| Search by meaning | pgvector and a small model on your own computer |
+| Answers | Claude Haiku through Anthropic's API, Pydantic |
 
 ## Ask a question
 
@@ -30,10 +31,13 @@ Sources:
 If the data has no answer, the reply is "Not found in the stored data." and not a guess.
 
 **How good is it?** 14 of 15 test questions were answered completely right on 24 December 2026: all
-the right sources, no wrong ones, and the right facts. All 4 questions that the data cannot answer got
-"not found". The [questions](evals/questions.toml) were written before the system gave its first
-answer. Models: `anthropic/claude-haiku-5.5` and `openai/text-embedding-3-small`, about $0.001 for
-each question. Run the test again with `python -m signals.evaluate`.
+the right sources, no wrong ones, and the right facts. That was with a paid search model. With the
+free local one, 13 of the first 14 were right on 25 December, and the 15th is still to be asked. The
+same question was wrong both times. All 4 questions that the data cannot answer got "not found" both
+times. The [questions](evals/questions.toml) were written before the system gave its first answer.
+
+The answers come from `claude-haiku-5-5` and cost about $0.001 each. The search model is
+`BAAI/bge-small-en-v1.5`. Run the test again with `python -m signals.evaluate`, for about 2 cents.
 
 ## Run it on your laptop
 
@@ -48,8 +52,9 @@ Copy-Item .env.example .env
 python -m signals.flow
 ```
 
-Question answering needs an [OpenRouter](https://openrouter.ai) key with some credit. Write it in
-`.env` as `OPENROUTER_API_KEY` before the first run.
+The first run takes a few minutes. Asking questions also needs an
+[Anthropic API key](https://platform.claude.com/) with some credit. Write it in `.env` as
+`ANTHROPIC_API_KEY`.
 
 To run it every day, start `prefect server start` in one window. In a second one, run:
 

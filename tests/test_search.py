@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from signals import clinicaltrials, config, openrouter, search
+from signals import clinicaltrials, config, models, search
 
 # Two made-up directions of meaning, so that the tests need no AI model.
 ASTHMA, DEVICE = [1.0, 0.0], [0.0, 1.0]
@@ -33,7 +33,7 @@ def data(db, studies):
 @pytest.fixture(autouse=True)
 def meaning(monkeypatch):
     """A stand-in for the embedding model that knows only two subjects."""
-    monkeypatch.setattr(openrouter, "embed", lambda texts: [
+    monkeypatch.setattr(models, "embed", lambda texts: [
         ASTHMA if "asthma" in text else DEVICE for text in texts])
 
 

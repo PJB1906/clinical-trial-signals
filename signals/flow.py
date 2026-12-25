@@ -13,11 +13,11 @@ import requests
 from prefect import flow, get_run_logger, task
 from prefect.schedules import Cron
 
-from signals import clinicaltrials, config, openrouter, press_releases, search, store
+from signals import clinicaltrials, config, models, press_releases, search, store
 
 SOURCE = clinicaltrials.SOURCE
 INDEX = "search index"
-TEXTS_PER_REQUEST = 50
+TEXTS_AT_ONCE = 50  # saved after each group, so a stopped run does not start from zero
 
 
 def worth_retrying(task, task_run, state) -> bool:
@@ -53,7 +53,7 @@ def download(url: str) -> bytes:
 
 @task
 def embed(texts: list[str]) -> list[list[float]]:
-    return openrouter.embed(texts)
+    return models.embed(texts)
 
 
 @flow(name="collect-trials")
@@ -120,7 +120,7 @@ def collect_press_releases(site_name: str) -> dict:
 
 @flow(name="update-search-index")
 def update_search_index() -> dict:
-    """Store the chunks and embeddings of new and changed texts. Unchanged texts cost nothing."""
+    """Store the chunks and embeddings of new and changed texts. The others are left alone."""
     logger = get_run_logger()
     run_id = store.start_run(INDEX, since=None)
     total = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
@@ -129,8 +129,8 @@ def update_search_index() -> dict:
         texts = {id: search.split(title, body) for id, title, body in store.all_texts()}
         waiting = [id for id, chunks in texts.items() if chunks != stored.get(id)]
         total["unchanged"] = len(texts) - len(waiting)
-        for start in range(0, len(waiting), TEXTS_PER_REQUEST):
-            batch = waiting[start : start + TEXTS_PER_REQUEST]
+        for start in range(0, len(waiting), TEXTS_AT_ONCE):
+            batch = waiting[start : start + TEXTS_AT_ONCE]
             chunks = [chunk for id in batch for chunk in texts[id]]
             vectors = dict(zip(chunks, embed(chunks)))
             for id in batch:

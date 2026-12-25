@@ -5,7 +5,7 @@ from typing import Literal
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
-from signals import clinicaltrials, config, openrouter, store
+from signals import clinicaltrials, config, models, store
 
 CHUNK_SIZE = 1200  # characters. Most trials fit in one chunk, and a chunk has one or two topics.
 # How much the model gets to read. In a test with 20 diseases, the first 50 trials contained 98% of
@@ -120,7 +120,7 @@ def find(question: str, filters: Filters) -> tuple[list[dict], list[str]]:
     }
     # A trial is about one disease, so the topic finds it best. A press release has many small
     # facts, and only the whole question says which one is meant.
-    topic, whole_question = openrouter.embed([filters.topic or question, question])
+    topic, whole_question = models.embed([filters.topic or question, question])
     values.update(topic_vector=str(topic), question_vector=str(whole_question))
     records, notes = [], []
     with store.connect() as conn:

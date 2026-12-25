@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from signals import ask, openrouter, search
+from signals import ask, models, search
 from tests.test_search import data, filters, meaning  # noqa: F401
 
 TODAY = date(2026, 12, 25)
@@ -19,7 +19,7 @@ def model(monkeypatch):
         def fake_ask(system, user, shape):
             sent.append(user)
             return next(replies)
-        monkeypatch.setattr(openrouter, "ask", fake_ask)
+        monkeypatch.setattr(models, "ask", fake_ask)
         return sent
     return answers
 

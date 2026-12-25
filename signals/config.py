@@ -28,8 +28,7 @@ SCRAPE_WAIT = max(2.0, float(os.getenv("SCRAPE_WAIT", "2")))
 # An honest name for the scraper. Add a contact if site owners should be able to reach you.
 USER_AGENT = os.getenv("SCRAPER_USER_AGENT") or "press-release-collector/1.0"
 
-# AI models, called through OpenRouter. In a cloud session the key is added outside the program.
-OPENROUTER_URL = "https://openrouter.ai/api/v1"
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL") or "openai/text-embedding-3-small"
-CHAT_MODEL = os.getenv("CHAT_MODEL") or "anthropic/claude-haiku-5.5"
+# The AI models. The search model runs on this computer, so it is free and has no daily limit.
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL") or "BAAI/bge-small-en-v1.5"
+CHAT_MODEL = os.getenv("CHAT_MODEL") or "claude-haiku-5-5"
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
