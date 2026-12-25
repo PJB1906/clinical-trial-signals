@@ -148,6 +148,42 @@ def trial_version(nct_id: str, version: str) -> dict | None:
     return row and row[0]
 
 
+def unscored_signals(since: date) -> list[dict]:
+    """News since this day without a score: press releases, and trials that look for people."""
+    with connect() as conn:
+        conn.row_factory = dict_row
+        releases = conn.execute(
+            """SELECT * FROM press_releases WHERE published >= %s
+               AND url NOT IN (SELECT signal FROM scores) ORDER BY published DESC, url""",
+            (since,),
+        ).fetchall()
+        # A trial is news when it is registered, or when its status changes.
+        trials = conn.execute(
+            """SELECT * FROM trials WHERE status IN ('NOT_YET_RECRUITING', 'RECRUITING')
+               AND (first_posted >= %(since)s OR changed_at >= %(since)s AND EXISTS (
+                   SELECT 1 FROM trial_versions WHERE trial_versions.nct_id = trials.nct_id AND
+                   raw #>> '{protocolSection,statusModule,overallStatus}' <> trials.status))
+               AND NOT EXISTS (SELECT 1 FROM scores
+                               WHERE signal = nct_id AND scores.status = trials.status)
+               ORDER BY first_posted DESC, nct_id""",
+            {"since": since},
+        ).fetchall()
+    return releases + trials
+
+
+def save_score(record: dict, label: dict, model: str) -> None:
+    row = {**label, "signal": record.get("url") or record["nct_id"],
+           "trial_status": record.get("status", ""), "model": model}
+    with connect() as conn:
+        conn.execute(
+            """INSERT INTO scores (signal, status, type, relevance, urgency, reason, model)
+               VALUES (%(signal)s, %(trial_status)s, %(type)s, %(relevance)s, %(urgency)s,
+                       %(reason)s, %(model)s)
+               ON CONFLICT DO NOTHING""",
+            row,
+        )
+
+
 def all_texts() -> list[tuple[str, str, list[str], str]]:
     """Every trial and press release as (id, title, conditions, text), for the search index."""
     with connect() as conn:

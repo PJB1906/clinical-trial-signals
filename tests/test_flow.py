@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from prefect.states import Completed, Failed
 
-from signals import clinicaltrials, config, flow, press_releases
+from signals import clinicaltrials, config, flow, models, press_releases, scoring
 
 NEWS = press_releases.SITES["bioarctic.com"].news_page
 RESULTS, REPORT = f"{NEWS}2026/made-up-results/", f"{NEWS}2026/made-up-report/"
@@ -126,6 +126,7 @@ def test_one_broken_source_does_not_stop_the_others(db, monkeypatch):
     monkeypatch.setattr(flow, "collect_trials", lambda since, return_state: Completed())
     monkeypatch.setattr(flow, "collect_press_releases", fake_news)
     monkeypatch.setattr(flow, "update_search_index", lambda return_state: Completed())
+    monkeypatch.setattr(flow, "score_signals", lambda return_state: Completed())
     with pytest.raises(RuntimeError, match="^orionpharma.com: Found no releases$"):
         flow.collect_all.fn()
     assert ran == ["orionpharma.com", "bioarctic.com"]
@@ -164,3 +165,66 @@ def test_another_embedding_model_means_a_new_index(db, studies, monkeypatch):
     assert flow.update_search_index.fn()["new"] == 1
     with db.connect() as conn:
         assert conn.execute("SELECT DISTINCT model FROM chunks").fetchall() == [("another/model",)]
+
+
+@pytest.fixture
+def signals(db, studies, monkeypatch):
+    """A new trial and a new press release, and a stand-in for the model."""
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "a-key")
+    run = db.start_run("test", None)
+    first, second = [clinicaltrials.parse_study(study) for study in studies[:2]]
+    first.update(status="NOT_YET_RECRUITING", first_posted=date.today())
+    second.update(status="COMPLETED", first_posted=date.today())  # looks for nobody
+    db.save_trials([first, second], run)
+    for name, published in (("new", date.today()), ("old", date(2020, 1, 1))):
+        db.save_release({"url": name, "company": "A", "title": "T", "body": "B",
+                         "published": published}, run)
+    asked = []
+
+    def fake_score(record, today):
+        asked.append(record.get("url") or record["nct_id"])
+        if record.get("url") in broken:
+            raise models.NoAnswer("refusal")
+        return scoring.Label(reason="Why", type="planned", relevance="high", urgency=5)
+
+    broken = []
+    monkeypatch.setattr(scoring, "score", fake_score)
+    return asked, broken
+
+
+def test_only_news_is_scored_and_only_once(db, signals):
+    asked, _ = signals
+    assert flow.score_signals.fn()["new"] == 2 and asked == ["new", "NCT00000001"]
+    assert flow.score_signals.fn()["new"] == 0 and len(asked) == 2
+    with db.connect() as conn:
+        row = conn.execute("SELECT status, type, relevance, urgency, reason, model FROM scores "
+                           "WHERE signal = 'NCT00000001'").fetchone()
+    assert row == ("NOT_YET_RECRUITING", "planned", "high", 5, "Why", config.CHAT_MODEL)
+
+
+def test_a_new_status_is_news_but_another_change_is_not(db, signals, studies):
+    asked, _ = signals
+    trial = clinicaltrials.parse_study(studies[0])  # RECRUITING
+    trial.update(first_posted=date(2020, 1, 1), title="Only a new title", content_hash="2")
+    with db.connect() as conn:
+        conn.execute("DELETE FROM press_releases")
+    db.save_trials([trial], db.start_run("test", None))
+    assert flow.score_signals.fn()["new"] == 0  # every stored version says RECRUITING
+
+    raw = {"protocolSection": {"statusModule": {"overallStatus": "NOT_YET_RECRUITING"}}}
+    db.save_trials([{**trial, "raw": raw, "content_hash": "3"}], db.start_run("test", None))
+    assert flow.score_signals.fn()["new"] == 1 and asked == ["NCT00000001"]
+
+
+def test_one_bad_answer_does_not_stop_the_others(db, signals):
+    asked, broken = signals
+    broken.append("new")
+    total = flow.score_signals.fn()
+    assert (total["new"], total["skipped"]) == (1, 1)
+    broken.clear()
+    assert flow.score_signals.fn()["new"] == 1 and asked[-1] == "new"
+
+
+def test_without_a_key_nothing_is_scored(db, signals, monkeypatch, caplog):
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "")
+    assert flow.score_signals.fn()["new"] == 0 and signals[0] == []
