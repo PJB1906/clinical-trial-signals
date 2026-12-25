@@ -32,3 +32,5 @@ USER_AGENT = os.getenv("SCRAPER_USER_AGENT") or "press-release-collector/1.0"
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL") or "BAAI/bge-small-en-v1.5"
 CHAT_MODEL = os.getenv("CHAT_MODEL") or "claude-haiku-5-5"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+# Only news from the last days is scored, so the first run does not pay for thousands of old trials.
+SCORE_DAYS = int(os.getenv("SCORE_DAYS", "7"))

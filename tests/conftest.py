@@ -30,6 +30,6 @@ def db():
     store.create_tables()
     with store.connect() as conn:
         assert conn.info.dbname.endswith("_test"), "refusing to empty a real database"
-        tables = "trials, trial_versions, press_releases, chunks, runs"
+        tables = "trials, trial_versions, press_releases, chunks, runs, scores"
         conn.execute(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
     return store

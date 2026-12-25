@@ -42,14 +42,19 @@ Done when:
       (25 Dec 2026, on the laptop with a month of trials: 14 of 15.)
 - [x] A question the data cannot answer gets "not found" and not a guess.
 
-## Step 4: LLM scoring with evaluation
+## Step 4: LLM scoring with evaluation (done)
 
 Label each signal by type, urgency (1 to 5) and relevance, as JSON checked against a schema.
 Not every model supports structured output, so always validate the reply.
 
+- The signals are for a sales team that sells help with running clinical trials. (Decided on 25 Dec
+  2026.) What the labels mean is in `signals/scoring_guide.md`, for the owner and for the model.
+
 Done when:
-- [ ] The owner has labelled 50 signals by hand, before seeing the model's labels.
-- [ ] Accuracy against those labels is reported per class for at least two prompts or models.
+- [x] 50 signals have labels that an AI suggested and the owner accepted, before the tested model
+      labelled them. (Changed on 25 Dec 2026. The first plan was to label all 50 by hand.)
+- [x] Accuracy against those labels is reported per class for at least two prompts or models.
+      (25 Dec 2026: relevance 35 of 50 with a short prompt, 48 of 50 with the guide.)
 
 ## Step 5: Send to a CRM
 

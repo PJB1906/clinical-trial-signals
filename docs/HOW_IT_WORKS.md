@@ -181,3 +181,66 @@ at the mistakes. New questions may score lower.
   than 9,000 chunks into embeddings. After that only the new ones are left each day.
 - With hundreds of thousands of chunks the search would need an index in pgvector. With a few
   thousand, comparing every chunk is fast enough, and it never misses one.
+
+## Step 4: Scoring signals
+
+A sales team cannot read 20 to 30 new trials every day. So the model gives each signal three labels and a
+reason in one sentence. The team sells help with running clinical trials.
+
+- **Type:** what happened, such as a planned trial or news about the company.
+- **Relevance:** how much help the company needs with a trial (high, low, none).
+- **Urgency:** how soon to call, from 1 (do not call) to 5 (this week).
+
+### How a signal is scored
+
+1. **SQL finds the news of the last 7 days:** press releases, newly registered trials that look for
+   people, and trials whose status changed so that they look for people now.
+2. **Code does the exact part.** The status gives the type of a trial, and the days to its start are
+   counted before the model sees the text.
+3. **The model does the rest** with the [scoring guide](../signals/scoring_guide.md). Its reply must
+   fit the class `Label`. A relevance of "medium" or an urgency of 6 is an error.
+4. **The score is stored** in the table `scores`. A trial is scored once for each status, so nothing
+   is paid for twice. If one reply is bad, that signal is skipped and tried again the next day.
+
+### How it was tested
+
+50 signals were drawn at random within groups, so that rare kinds such as stopped trials are included.
+An AI suggested their labels, and the owner accepted all 50. Only then did the model label them.
+"Rules" use status, phase and start date, and take every press release for company news.
+
+| Class | In the key | Rules | Short prompt | With the guide |
+|---|---|---|---|---|
+| Type: running | 2 | 0 | 2 | 2 |
+| Type: finished | 3 | 0 | 1 | 3 |
+| Type: product | 2 | 0 | 1 | 2 |
+| Type: company | 11 | 11 | 11 | 11 |
+| Relevance: high | 16 | 12 | 16 | 14 |
+| Relevance: low | 6 | 5 | 2 | 6 |
+| Relevance: none | 28 | 27 | 17 | 28 |
+| Urgency: 5 | 10 | 10 | 4 | 10 |
+| Urgency: 4 | 6 | 4 | 5 | 6 |
+| Urgency: 3 | 3 | 2 | 2 | 3 |
+| Urgency: 2 | 3 | 3 | 0 | 3 |
+| Urgency: 1 | 28 | 27 | 22 | 28 |
+
+The types are only tested on press releases, because the status gives away the type of a trial.
+
+### What testing showed
+
+- **The model cannot guess what we mean.** With the short prompt it called 11 signals relevant that
+  need no call. The guide says what each label means, and that made the difference.
+- **Without the guide, simple rules were better than the model** on relevance and urgency.
+- **On trials the rules are almost as good as the model with the guide:** 29 against 30 of 32 for
+  relevance. The model is worth its money on press releases, where the text has to be understood, and
+  it gives a reason that a salesperson can read.
+- **The two mistakes are open questions.** Both trials were marked "not sure" in the suggestions.
+
+### Limits
+
+- The answer key is mostly the opinion of an AI that used the same guide. So the test shows how well
+  the model follows the guide, not whether the guide or the key is right. A fair test needs labels
+  from a person who sees no suggestion, best of all from a salesperson.
+- Some classes have only 2 or 3 examples.
+- An urgency is right on the day of the score. It is not counted again when time passes.
+- If the job is off for more than 7 days, older news is not scored. `SCORE_DAYS` changes that.
+- Without an Anthropic key nothing is scored. The rest of the daily job still works.

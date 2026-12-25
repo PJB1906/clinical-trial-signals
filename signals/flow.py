@@ -1,4 +1,4 @@
-"""The daily job: collect trials and press releases and update the search index.
+"""The daily job: collect trials and press releases, update the search index and score the news.
 
 Run once:            python -m signals.flow
 Run every day:       python -m signals.flow --serve
@@ -6,17 +6,19 @@ Read old trials again, for example after a new field was added:
                      python -m signals.flow --since 2026-12-17
 """
 import argparse
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import urljoin
 
 import requests
 from prefect import flow, get_run_logger, task
 from prefect.schedules import Cron
+from pydantic import ValidationError
 
-from signals import clinicaltrials, config, models, press_releases, search, store
+from signals import clinicaltrials, config, models, press_releases, scoring, search, store
 
 SOURCE = clinicaltrials.SOURCE
 INDEX = "search index"
+SCORES = "scores"
 TEXTS_AT_ONCE = 50  # saved after each group, so a stopped run does not start from zero
 
 
@@ -146,6 +148,35 @@ def update_search_index() -> dict:
     return total
 
 
+@flow(name="score-signals")
+def score_signals() -> dict:
+    """Let the model score the news of the last days. Every signal is paid for only once."""
+    logger = get_run_logger()
+    total = {"new": 0, "changed": 0, "unchanged": 0, "skipped": 0}
+    if not config.ANTHROPIC_API_KEY:
+        logger.warning("Nothing was scored, because there is no ANTHROPIC_API_KEY")
+        return total
+    run_id = store.start_run(SCORES, since=None)
+    today = date.today()
+    try:
+        for record in store.unscored_signals(today - timedelta(days=config.SCORE_DAYS)):
+            try:
+                label = scoring.score(record, today)
+            except (models.NoAnswer, ValidationError) as error:
+                # One bad answer does not stop the others. The next run tries this signal again.
+                logger.warning("No score for %s: %s", record.get("url") or record["nct_id"], error)
+                total["skipped"] += 1
+                continue
+            store.save_score(record, label.model_dump(), config.CHAT_MODEL)
+            total["new"] += 1
+    except Exception as error:
+        store.finish_run(run_id, total, error=str(error)[:500])
+        raise
+    store.finish_run(run_id, total)
+    logger.info("Done: %s", total)
+    return total
+
+
 def send_alert(flow, flow_run, state) -> None:
     """Prefect calls this when the daily job has failed."""
     if config.ALERT_WEBHOOK_URL:
@@ -162,6 +193,7 @@ def collect_all(since: date | None = None) -> None:
     for site_name in press_releases.SITES:
         outcomes[site_name] = collect_press_releases(site_name, return_state=True)
     outcomes[INDEX] = update_search_index(return_state=True)
+    outcomes[SCORES] = score_signals(return_state=True)
 
     problems = [
         f"{source}: {state.result(raise_on_failure=False)}"

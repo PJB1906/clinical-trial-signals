@@ -3,3 +3,5 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# What the model answered in the last test. It can be made again.
+evals/model_labels.csv

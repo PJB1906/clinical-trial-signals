@@ -7,7 +7,7 @@ import numpy
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from signals import ask, config, models, search
+from signals import ask, config, models, scoring, search
 
 
 class City(BaseModel):
@@ -56,7 +56,8 @@ def test_claude_answers_in_the_shape_we_ask_for(claude):
     assert request["messages"] == [{"role": "user", "content": "Where?"}]
 
 
-@pytest.mark.parametrize("shape, field", [(search.Filters, "phases"), (ask.Reply, "sources")])
+@pytest.mark.parametrize("shape, field", [
+    (search.Filters, "phases"), (ask.Reply, "sources"), (scoring.Label, "urgency")])
 def test_our_own_shapes_reach_claude_with_their_instructions(claude, shape, field):
     claude.text = '{"name": "not our shape"}'
     with pytest.raises(ValidationError):
