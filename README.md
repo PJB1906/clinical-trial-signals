@@ -6,7 +6,7 @@ pages every day, and stores them in PostgreSQL. Trials keep their full history. 
 from the stored data only, with the sources listed. New signals are scored for a sales team that sells
 help with running clinical trials. What comes next is in [the plan](docs/PLAN.md).
 
-**Status:** steps 1 to 5 of 6 are done.
+**Status:** all 6 steps are done. The daily run in the cloud is turned off at the moment, to save money.
 
 | Part | Tool |
 |---|---|
@@ -82,6 +82,9 @@ PostgreSQL. It needs these secrets in the repository:
 | `DATABASE_URL` | the hosted database, needed |
 | `ANTHROPIC_API_KEY` | scoring; without it nothing is scored |
 | `HUBSPOT_SERVICE_KEY` | sending to HubSpot; without it nothing is sent |
+
+To turn the daily run off or on, open the Actions tab, choose **daily**, and use **Disable workflow**
+(under the three dots) or **Enable workflow**. While it is off it cannot be started by hand either.
 
 ## Run it on your laptop
 
