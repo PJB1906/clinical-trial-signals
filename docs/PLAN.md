@@ -68,7 +68,7 @@ Done when:
       (25 Dec 2026: 20 companies, in a developer test account.)
 - [x] Sending them a second time creates no new record. (0 created, 20 updated.)
 
-## Step 6: Run without a laptop
+## Step 6: Run without a laptop (done)
 
 Move the database to a hosted PostgreSQL and run the job daily from a scheduler in the cloud.
 
@@ -76,7 +76,8 @@ Move the database to a hosted PostgreSQL and run the job daily from a scheduler 
   secrets. (Decided on 25 Dec 2026.)
 
 Done when:
-- [ ] A run started by the schedule, not by hand, writes to the hosted database with the laptop off.
+- [x] A run started by the schedule, not by hand, writes to the hosted database with the laptop off.
+      (26 Dec 2026: passed, 6 hours late. The job was then turned off to save money.)
 - [x] A second run straight after adds no duplicates. (25 Dec 2026: 0 new trials, 0 new companies.)
 - [x] A failed run shows as failed and the owner is told. (25 Dec 2026: a wrong database address
       on purpose, and GitHub sent an email.)

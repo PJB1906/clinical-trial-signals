@@ -6,7 +6,7 @@ pages every day, and stores them in PostgreSQL. Trials keep their full history. 
 from the stored data only, with the sources listed. New signals are scored for a sales team that sells
 help with running clinical trials. What comes next is in [the plan](docs/PLAN.md).
 
-**Status:** steps 1 to 5 of 6 are done.
+**Status:** all 6 steps are done. The daily run in the cloud is turned off at the moment, to save money.
 
 | Part | Tool |
 |---|---|

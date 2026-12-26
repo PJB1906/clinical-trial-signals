@@ -313,6 +313,10 @@ A second run, from the main branch, also added nothing. A question asked from th
 answered from the hosted database. To test a failure, one run got a wrong database address. It was
 shown as failed and GitHub sent an email.
 
+The first run by the schedule came on 26 December 2026. It was due at 6:17 Indian time and GitHub
+started it at 12:16, so the schedule is not exact. It found nothing new, scored nothing and updated
+the same 20 companies. After it, the job was turned off.
+
 ### Turning it off, and what it costs
 
 GitHub has a switch for it: **Disable workflow**. Only scoring costs money, and each signal is
